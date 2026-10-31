@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>New Blood Request — BloodLink</title>
+    <link rel="stylesheet" href="../css/style.css" />
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="../pages/dashboard-hc.html">🩸 BloodLink</a>
+    <div class="navbar-actions">
+        <span class="nav-role-pill hc">🏥 Health Centre</span>
+        <a href="../pages/dashboard-hc.html" class="btn btn-ghost btn-sm">← Dashboard</a>
+    </div>
+</nav>
+
+<div class="page-layout">
+    <div class="sidebar">
+        <div class="sidebar-label">MENU</div>
+        <a class="sidebar-item" href="../pages/dashboard-hc.html">🏠 Dashboard</a>
+        <a class="sidebar-item active" href="../pages/request.html">🩸 New Blood Request</a>
+        <a class="sidebar-item" href="../pages/profile-hc.html">⚙️ Settings</a>
+    </div>
+
+    <div class="main">
+        <div class="page-title">New Blood Request</div>
+        <p class="page-sub">Fill in the details. Matching donors will be alerted via SMS instantly.</p>
+
+        <div id="alert" class="alert"></div>
+        <div id="successBox" class="alert alert-success"></div>
+
+        <!-- Blood Details -->
+        <div class="card">
+            <div class="card-title">🩸 Blood Requirements</div>
+            <div class="form-row">
+                <div class="form-group mb-0">
+                    <label class="form-label">Blood Type Needed *</label>
+                    <select id="bloodType" class="form-select">
+                        <option value="">Select blood type</option>
+                        <option>A+</option><option>A-</option>
+                        <option>B+</option><option>B-</option>
+                        <option>AB+</option><option>AB-</option>
+                        <option>O+</option><option>O-</option>
+                    </select>
+                </div>
+                <div class="form-group mb-0">
+                    <label class="form-label">Units Needed *</label>
+                    <input id="units" type="number" class="form-input" value="1" min="1" max="20" />
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-top:16px;margin-bottom:0">
+                <label class="form-label">Urgency Level *</label>
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:4px">
+                    <label class="role-card active" id="urg-critical" onclick="setUrg('critical',this)">
+                        <div class="role-card-icon">🚨</div>
+                        <div class="role-card-title">Critical</div>
+                        <div class="role-card-desc">Life-threatening, immediate</div>
+                    </label>
+                    <label class="role-card" id="urg-urgent" onclick="setUrg('urgent',this)">
+                        <div class="role-card-icon">⚠️</div>
+                        <div class="role-card-title">Urgent</div>
+                        <div class="role-card-desc">Needed within hours</div>
+                    </label>
+                    <label class="role-card" id="urg-normal" onclick="setUrg('normal',this)">
+                        <div class="role-card-icon">📋</div>
+                        <div class="role-card-title">Normal</div>
+                        <div class="role-card-desc">Scheduled / non-emergency</div>
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <!-- Patient Info -->
+        <div class="card">
+            <div class="card-title">🧑‍⚕️ Patient Information</div>
+            <div class="form-row">
+                <div class="form-group mb-0">
+                    <label class="form-label">Patient Name (optional)</label>
+                    <input id="patientName" type="text" class="form-input" placeholder="Patient's name" />
+                </div>
+                <div class="form-group mb-0">
+                    <label class="form-label">Ward / Department (optional)</label>
+                    <input id="ward" type="text" class="form-input" placeholder="e.g. ICU, Theatre" />
+                </div>
+            </div>
+            <div class="form-group" style="margin-top:16px;margin-bottom:0">
+                <label class="form-label">Additional Notes</label>
+                <textarea id="notes" class="form-textarea"
+                    placeholder="Any special requirements, patient condition, or additional info..."></textarea>
+            </div>
+        </div>
+
+        <!-- Location -->
+        <div class="card">
+            <div class="card-title">📍 Donor Search Location</div>
+            <p class="text-sm text-muted" style="margin-bottom:12px">
+                Used to find nearby donors. Defaults to your registered hospital location.
+            </p>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+                <button id="geoBtn" class="btn btn-ghost btn-sm">📍 Use My Current Location</button>
+                <span id="geoStatus" class="text-sm text-muted"></span>
+            </div>
+            <div class="form-group mb-0">
+                <label class="form-label">Search Radius: <span id="radiusVal">20</span>km</label>
+                <input id="radius" type="range" min="5" max="100" step="5" value="20"
+                    style="width:100%;margin-top:6px;accent-color:var(--red)"
+                    oninput="document.getElementById('radiusVal').textContent=this.value" />
+                <span class="form-hint">Donors within this radius will be alerted</span>
+            </div>
+            <input type="hidden" id="lat" />
+            <input type="hidden" id="lng" />
+        </div>
+
+        <button id="submitBtn" class="btn btn-red btn-lg" style="margin-bottom:32px">
+            🩸 Submit Request & Alert Donors
+        </button>
+    </div>
+</div>
+
+<script type="module">
+import { supabase, requireAuth, triggerMatching, showAlert, setLoading } from '../js/supabase.js';
+
+let currentUser = null;
+let hcProfile   = null;
+let selectedUrgency = 'critical';
+let lat = null, lng = null;
+
+async function init() {
+    currentUser = await requireAuth(['health_centre']);
+    if (!currentUser) return;
+
+    const { data: hc } = await supabase
+        .from('health_centres').select('*').eq('user_id', currentUser.id).single();
+    if (hc) {
+        hcProfile = hc;
+        // Pre-set location from health centre if available
+        // (they can override with geoBtn)
+    }
+}
+
+// ── URGENCY SELECTOR ──────────────────────────────────────
+window.setUrg = (urgency, el) => {
+    selectedUrgency = urgency;
+    document.querySelectorAll('.role-card').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+};
+
+// ── GEOLOCATION ───────────────────────────────────────────
+document.getElementById('geoBtn').addEventListener('click', () => {
+    const btn    = document.getElementById('geoBtn');
+    const status = document.getElementById('geoStatus');
+    setLoading(btn, true);
+
+    navigator.geolocation.getCurrentPosition(
+        (pos) => {
+            lat = pos.coords.latitude;
+            lng = pos.coords.longitude;
+            document.getElementById('lat').value = lat;
+            document.getElementById('lng').value = lng;
+            status.textContent = `✅ Location set: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+            status.style.color = 'var(--green)';
+            setLoading(btn, false, '📍 Location Set ✅');
+        },
+        () => {
+            status.textContent = '❌ Could not get location. Please try again.';
+            status.style.color = 'var(--red)';
+            setLoading(btn, false, '📍 Use My Current Location');
+        }
+    );
+});
+
+// ── SUBMIT REQUEST ────────────────────────────────────────
+document.getElementById('submitBtn').addEventListener('click', async () => {
+    const bloodType   = document.getElementById('bloodType').value;
+    const units       = parseInt(document.getElementById('units').value);
+    const patientName = document.getElementById('patientName').value.trim();
+    const ward        = document.getElementById('ward').value.trim();
+    const notes       = document.getElementById('notes').value.trim();
+    const radius      = parseInt(document.getElementById('radius').value);
+    const btn         = document.getElementById('submitBtn');
+
+    if (!bloodType) return showAlert('alert', 'Please select a blood type.');
+    if (!lat || !lng) return showAlert('alert', 'Please set your location for donor matching.');
+    if (!hcProfile)   return showAlert('alert', 'Health centre profile not found. Please contact admin.');
+
+    setLoading(btn, true);
+
+    const expiryHours = { critical: 2, urgent: 12, normal: 48 };
+    const expiresAt   = new Date(Date.now() + expiryHours[selectedUrgency] * 3600000).toISOString();
+
+    const { data: request, error } = await supabase.from('blood_requests').insert({
+        health_centre_id:  hcProfile.id,
+        blood_type_needed: bloodType,
+        units_needed:      units,
+        urgency:           selectedUrgency,
+        patient_name:      patientName || null,
+        notes:             notes ? `${ward ? '[' + ward + '] ' : ''}${notes}` : (ward || null),
+        search_radius_km:  radius,
+        latitude:          lat,
+        longitude:         lng,
+        expires_at:        expiresAt,
+        status:            'open',
+    }).select().single();
+
+    if (error) {
+        showAlert('alert', 'Failed to create request: ' + error.message);
+        setLoading(btn, false, '🩸 Submit Request & Alert Donors');
+        return;
+    }
+
+    // Fire Edge Function to alert donors
+    const result = await triggerMatching(request.id).catch(() => ({ alerted: 0 }));
+
+    const successMsg = document.getElementById('successBox');
+    successMsg.textContent = `✅ Request submitted! ${result.alerted ?? 0} donor(s) alerted via SMS.`;
+    successMsg.classList.add('show');
+
+    setLoading(btn, false, '✅ Submitted!');
+    btn.classList.remove('btn-red');
+    btn.classList.add('btn-ghost');
+
+    setTimeout(() => { window.location.href = 'dashboard-hc.html'; }, 3000);
+});
+
+init();
+</script>
+</body>
+</html>

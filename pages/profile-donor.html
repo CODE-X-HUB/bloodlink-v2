@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Profile — BloodLink</title>
+    <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="../pages/dashboard-donor.html">🩸 BloodLink</a>
+    <div class="navbar-actions">
+        <span class="nav-role-pill" id="rolePill"></span>
+        <a id="logoutBtn" class="btn btn-ghost btn-sm" href="../pages/login.html">Logout</a>
+    </div>
+</nav>
+
+<div class="page-layout">
+    <div class="sidebar">
+        <div class="sidebar-label">MENU</div>
+        <a class="sidebar-item" id="dashLink" href="../pages/dashboard-donor.html">🏠 Dashboard</a>
+        <a class="sidebar-item active" href="../pages/profile-donor.html">👤 Profile</a>
+        <div class="sidebar-label">ACCOUNT</div>
+        <a class="sidebar-item" id="sideLogout" href="../pages/login.html">🚪 Logout</a>
+    </div>
+
+    <div class="main">
+        <div class="page-title">My Profile</div>
+        <p class="page-sub">Manage your account and personal details</p>
+
+        <div id="alertMsg" class="alert"></div>
+
+        <div class="card">
+            <div class="card-title">👤 Personal Information</div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">Full Name</label>
+                    <input id="fullName" type="text" class="form-input"/>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Phone Number</label>
+                    <input id="phone" type="tel" class="form-input"/>
+                </div>
+            </div>
+            <div class="form-group mb-0">
+                <label class="form-label">Email Address</label>
+                <input id="email" type="email" class="form-input"/>
+                    <disabled style="background:var(--bg);color:var(--txt2)"/>
+                <span class="form-hint">Email cannot be changed here.</span>
+            </div>
+            <button id="saveProfileBtn" class="btn btn-red btn-sm" style="margin-top:16px">
+                Save Changes
+            </button>
+        </div>
+
+        <div id="donorSection" class="card hidden">
+            <div class="card-title">🩸 Donor Details</div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">Blood Type</label>
+                    <select id="bloodType" class="form-select">
+                        <option>A+</option><option>A-</option>
+                        <option>B+</option><option>B-</option>
+                        <option>AB+</option><option>AB-</option>
+                        <option>O+</option><option>O-</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">State</label>
+                    <input id="donorState" type="text" class="form-input" placeholder="e.g. Benue" />
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Address / Area</label>
+                <input id="donorAddress" type="text" class="form-input" placeholder="General area or LGA" />
+            </div>
+            <div class="form-group">
+                <label class="form-label">Last Donation Date</label>
+                <input id="lastDonated" type="date" class="form-input" />
+                <span class="form-hint">You must wait 90 days between donations.</span>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+                <button id="updateLocBtn" class="btn btn-ghost btn-sm">📍 Update My Location</button>
+                <span id="locStatus" class="text-sm text-muted"></span>
+            </div>
+            <button id="saveDonorBtn" class="btn btn-red btn-sm" style="margin-top:16px">
+                Save Donor Profile
+            </button>
+        </div>
+
+        <div id="hcSection" class="card hidden">
+            <div class="card-title">🏥 Health Centre Details</div>
+            <div class="form-group">
+                <label class="form-label">Hospital Name</label>
+                <input id="hcName" type="text" class="form-input"
+                    readonly style="background:var(--bg);color:var(--txt2)" />
+            </div>
+            <div class="form-row">
+                <div class="form-group mb-0">
+                    <label class="form-label">State</label>
+                    <input id="hcState" type="text" class="form-input"
+                        readonly style="background:var(--bg);color:var(--txt2)" />
+                </div>
+                <div class="form-group mb-0">
+                    <label class="form-label">Address</label>
+                    <input id="hcAddress" type="text" class="form-input"
+                        readonly style="background:var(--bg);color:var(--txt2)" />
+                </div>
+            </div>
+            <p class="form-hint" style="margin-top:10px">
+                To update hospital details, contact BloodLink admin.
+            </p>
+        </div>
+
+        <div class="card" style="border-color:var(--red-br)">
+            <div class="card-title" style="color:var(--red)">Danger Zone</div>
+            <button id="signOutBtn" class="btn btn-outline btn-sm">Sign Out of All Devices</button>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+import { supabase, requireAuth, showAlert, setLoading } from '../js/supabase.js';
+
+let currentUser  = null;
+let donorProfile = null;
+
+async function init() {
+    currentUser = await requireAuth();
+    if (!currentUser) return;
+
+    // Set nav role pill
+    const pill = document.getElementById('rolePill');
+    const dashLink = document.getElementById('dashLink');
+    if (currentUser.role === 'donor') {
+        pill.textContent = '🩸 Donor';
+        pill.classList.add('donor');
+        dashLink.href = '../pages/dashboard-donor.html';
+    } else if (currentUser.role === 'health_centre') {
+        pill.textContent = '🏥 Health Centre';
+        pill.classList.add('hc');
+        dashLink.href = '../pages/dashboard-hc.html';
+    } else {
+        pill.textContent = '⚙️ Admin';
+        pill.classList.add('admin');
+        dashLink.href = '../pages/dashboard-admin.html';
+    }
+
+    // Fill personal info
+    document.getElementById('fullName').value = currentUser.full_name ?? '';
+    document.getElementById('phone').value    = currentUser.phone ?? '';
+    document.getElementById('email').value    = currentUser.email ?? '';
+
+    // Load role-specific data
+    if (currentUser.role === 'donor') {
+        document.getElementById('donorSection').classList.remove('hidden');
+        const { data: donor } = await supabase
+            .from('donors').select('*').eq('user_id', currentUser.id).single();
+        if (donor) {
+            donorProfile = donor;
+            document.getElementById('bloodType').value    = donor.blood_type ?? '';
+            document.getElementById('donorState').value   = donor.state ?? '';
+            document.getElementById('donorAddress').value = donor.address ?? '';
+            document.getElementById('lastDonated').value  = donor.last_donated_at ?? '';
+        }
+    } else if (currentUser.role === 'health_centre') {
+        document.getElementById('hcSection').classList.remove('hidden');
+        const { data: hc } = await supabase
+            .from('health_centres').select('*').eq('user_id', currentUser.id).single();
+        if (hc) {
+            document.getElementById('hcName').value    = hc.hospital_name ?? '';
+            document.getElementById('hcState').value   = hc.state ?? '';
+            document.getElementById('hcAddress').value = hc.hospital_address ?? '';
+        }
+    }
+}
+
+// ── SAVE PROFILE ──────────────────────────────────────────
+document.getElementById('saveProfileBtn').addEventListener('click', async () => {
+    const btn = document.getElementById('saveProfileBtn');
+    setLoading(btn, true);
+    await supabase.from('profiles').update({
+        full_name: document.getElementById('fullName').value.trim(),
+        phone:     document.getElementById('phone').value.trim(),
+    }).eq('id', currentUser.id);
+    setLoading(btn, false, 'Save Changes');
+    showAlert('alertMsg', '✅ Profile updated successfully.', 'success');
+    setTimeout(() => document.getElementById('alertMsg').classList.remove('show'), 3000);
+});
+
+// ── SAVE DONOR PROFILE ────────────────────────────────────
+document.getElementById('saveDonorBtn')?.addEventListener('click', async () => {
+    if (!donorProfile) return;
+    const btn = document.getElementById('saveDonorBtn');
+    setLoading(btn, true);
+    await supabase.from('donors').update({
+        blood_type:      document.getElementById('bloodType').value,
+        state:           document.getElementById('donorState').value.trim(),
+        address:         document.getElementById('donorAddress').value.trim(),
+        last_donated_at: document.getElementById('lastDonated').value || null,
+    }).eq('id', donorProfile.id);
+    setLoading(btn, false, 'Save Donor Profile');
+    showAlert('alertMsg', '✅ Donor profile updated.', 'success');
+    setTimeout(() => document.getElementById('alertMsg').classList.remove('show'), 3000);
+});
+
+// ── UPDATE LOCATION ───────────────────────────────────────
+document.getElementById('updateLocBtn')?.addEventListener('click', () => {
+    if (!donorProfile) return;
+    const btn    = document.getElementById('updateLocBtn');
+    const status = document.getElementById('locStatus');
+    setLoading(btn, true);
+    navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+            await supabase.from('donors').update({
+                latitude:  pos.coords.latitude,
+                longitude: pos.coords.longitude,
+            }).eq('id', donorProfile.id);
+            status.textContent = `✅ Location updated`;
+            status.style.color = 'var(--green)';
+            setLoading(btn, false, '📍 Update My Location');
+        },
+        () => {
+            status.textContent = '❌ Could not get location.';
+            status.style.color = 'var(--red)';
+            setLoading(btn, false, '📍 Update My Location');
+        }
+    );
+});
+
+// ── LOGOUT ────────────────────────────────────────────────
+const logoutFn = async () => { await supabase.auth.signOut(); window.location.href = '../pages/login.html'; };
+document.getElementById('logoutBtn').addEventListener('click', logoutFn);
+document.getElementById('sideLogout').addEventListener('click', logoutFn);
+document.getElementById('signOutBtn').addEventListener('click', logoutFn);
+
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Track Donor - BloodLink</title>
+    <link rel="stylesheet" href="../css/style.css" />
+    <style>
+        /* ── PAGE LAYOUT ── */
+        body { overflow: hidden; }
+
+        .track-page {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        /* ── TOP BAR ── */
+        .track-topbar {
+            background: #fff;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 12px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+            box-shadow: 0 1px 4px rgba(0,0,0,.06);
+            z-index: 10;
+        }
+        .track-topbar-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .track-back {
+            background: #f4f6f9;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 7px 12px;
+            font-size: 13px;
+            font-weight: 500;
+            color: #475569;
+            cursor: pointer;
+            text-decoration: none;
+            font-family: inherit;
+        }
+        .track-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 16px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+        .track-subtitle {
+            font-size: 12px;
+            color: #94a3b8;
+            margin-top: 1px;
+        }
+
+        /* ── LIVE INDICATOR ── */
+        .live-badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            border-radius: 20px;
+            padding: 5px 12px;
+            font-size: 12px;
+            font-weight: 700;
+            color: #dc2626;
+        }
+        .live-dot {
+            width: 8px; height: 8px;
+            background: #dc2626;
+            border-radius: 50%;
+            animation: livePulse 1.2s infinite;
+        }
+        .live-badge.inactive {
+            background: #f8fafc;
+            border-color: #e2e8f0;
+            color: #94a3b8;
+        }
+        .live-badge.inactive .live-dot {
+            background: #94a3b8;
+            animation: none;
+        }
+        @keyframes livePulse {
+            0%,100% { opacity:1; transform:scale(1); }
+            50%      { opacity:.3; transform:scale(.7); }
+        }
+
+        /* ── STATS STRIP ── */
+        .track-stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1px;
+            background: #e2e8f0;
+            flex-shrink: 0;
+        }
+        .track-stat {
+            background: #fff;
+            padding: 12px 16px;
+            text-align: center;
+        }
+        .track-stat-val {
+            font-size: 20px;
+            font-weight: 700;
+            font-family: 'Space Grotesk', sans-serif;
+            color: #0f172a;
+        }
+        .track-stat-val.red   { color: #dc2626; }
+        .track-stat-val.green { color: #16a34a; }
+        .track-stat-val.blue  { color: #2563eb; }
+        .track-stat-lbl {
+            font-size: 10px;
+            color: #94a3b8;
+            font-weight: 600;
+            letter-spacing: .5px;
+            margin-top: 2px;
+        }
+
+        /* ── MAP ── */
+        #liveMap {
+            flex: 1;
+            width: 100%;
+        }
+
+        /* ── BOTTOM PANEL ── */
+        .track-bottom {
+            background: #fff;
+            border-top: 1px solid #e2e8f0;
+            padding: 14px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .track-donor-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .track-donor-avatar {
+            width: 40px; height: 40px;
+            border-radius: 50%;
+            background: #fef2f2;
+            border: 2px solid #fecaca;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+        .track-donor-name {
+            font-weight: 600;
+            font-size: 14px;
+        }
+        .track-donor-blood {
+            font-size: 12px;
+            color: #dc2626;
+            font-weight: 600;
+        }
+        .track-bottom-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        /* ── STATUS MESSAGE ── */
+        .track-status-msg {
+            font-size: 12px;
+            color: #64748b;
+            text-align: center;
+            padding: 6px 0;
+            flex-shrink: 0;
+            background: #f8fafc;
+            border-top: 1px solid #f1f5f9;
+        }
+
+        /* ── OVERLAY STATES ── */
+        .track-overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255,255,255,.92);
+            z-index: 100;
+            gap: 16px;
+            text-align: center;
+            padding: 20px;
+        }
+        .track-overlay.hidden { display: none; }
+        .overlay-icon  { font-size: 52px; }
+        .overlay-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 20px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+        .overlay-sub { font-size: 14px; color: #64748b; max-width: 300px; }
+
+        /* ── MAP CONTAINER WRAPPER ── */
+        .map-wrap {
+            flex: 1;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+
+        @media (max-width: 600px) {
+            .track-stats { grid-template-columns: repeat(2, 1fr); }
+            .track-topbar { flex-wrap: wrap; gap: 8px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="track-page">
+
+    <!-- Top Bar -->
+    <div class="track-topbar">
+        <div class="track-topbar-left">
+            <a href="dashboard-hc.html" class="track-back">← Back</a>
+            <div>
+                <div class="track-title" id="trackTitle">Live Donor Tracking</div>
+                <div class="track-subtitle" id="trackSubtitle">Waiting for donor location...</div>
+            </div>
+        </div>
+        <div class="live-badge" id="liveBadge">
+            <span class="live-dot"></span>
+            LIVE
+        </div>
+    </div>
+
+    <!-- Stats Strip -->
+    <div class="track-stats">
+        <div class="track-stat">
+            <div class="track-stat-val red" id="statDistance">—</div>
+            <div class="track-stat-lbl">KM AWAY</div>
+        </div>
+        <div class="track-stat">
+            <div class="track-stat-val blue" id="statETA">—</div>
+            <div class="track-stat-lbl">EST. ARRIVAL</div>
+        </div>
+        <div class="track-stat">
+            <div class="track-stat-val" id="statSpeed">—</div>
+            <div class="track-stat-lbl">KM/H</div>
+        </div>
+        <div class="track-stat">
+            <div class="track-stat-val green" id="statAccuracy">—</div>
+            <div class="track-stat-lbl">GPS ACCURACY</div>
+        </div>
+    </div>
+
+    <!-- Map + Overlay Wrapper -->
+    <div class="map-wrap">
+
+        <!-- Overlay: waiting for donor -->
+        <div class="track-overlay" id="waitingOverlay">
+            <div class="overlay-icon">📡</div>
+            <div class="overlay-title">Waiting for Donor</div>
+            <div class="overlay-sub" id="waitingMsg">
+                The donor has accepted your request. Their location will appear here once they share it.
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;color:#94a3b8;font-size:13px">
+                <span class="live-dot" style="background:#94a3b8"></span>
+                Listening for updates...
+            </div>
+        </div>
+
+        <!-- Overlay: tracking ended -->
+        <div class="track-overlay hidden" id="endedOverlay">
+            <div class="overlay-icon">✅</div>
+            <div class="overlay-title">Donor Has Arrived</div>
+            <div class="overlay-sub">
+                The donor has reached your facility. Please prepare to receive them.
+            </div>
+            <a href="dashboard-hc.html" class="btn btn-red" style="margin-top:8px">
+                Return to Dashboard
+            </a>
+        </div>
+
+        <!-- Overlay: no match found -->
+        <div class="track-overlay hidden" id="errorOverlay">
+            <div class="overlay-icon">❌</div>
+            <div class="overlay-title" id="errorTitle">Cannot Load Tracking</div>
+            <div class="overlay-sub" id="errorMsg">
+                This request may have been cancelled or does not have an active match.
+            </div>
+            <a href="dashboard-hc.html" class="btn btn-ghost" style="margin-top:8px">
+                Go Back
+            </a>
+        </div>
+
+        <!-- Live Map -->
+        <div id="liveMap"></div>
+
+    </div>
+
+    <!-- Status Message -->
+    <div class="track-status-msg" id="statusMsg">
+        🔄 Connecting to Supabase Realtime...
+    </div>
+
+    <!-- Bottom Panel -->
+    <div class="track-bottom">
+        <div class="track-donor-info">
+            <div class="track-donor-avatar">🩸</div>
+            <div>
+                <div class="track-donor-name" id="donorName">Loading donor...</div>
+                <div class="track-donor-blood" id="donorBlood"></div>
+            </div>
+        </div>
+        <div class="track-bottom-actions">
+            <button class="btn btn-ghost btn-sm" onclick="centerMap()">
+                🎯 Center Map
+            </button>
+            <button class="btn btn-red btn-sm" onclick="location.reload()">
+                🔄 Refresh
+            </button>
+        </div>
+    </div>
+
+</div>
+
+<script type="module">
+import { supabase, requireAuth, calcDistance, estimateArrival } from '../js/supabase.js';
+import {
+    createMap, createDonorMarker, createHospitalMarker,
+    moveMarker, drawRoute, fitMapToBounds
+} from '../js/map.js';
+
+// STATE
+let map           = null;
+let L             = null;
+let donorMarker   = null;
+let hospitalMarker= null;
+let routeLine     = null;
+let realtimeChannel = null;
+let requestId     = null;
+let matchId       = null;
+let hcLat         = null;
+let hcLng         = null;
+
+// ── GET REQUEST ID FROM URL ────────────────────────────────
+function getRequestId() {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('request_id');
+}
+
+// INIT
+async function init() {
+    const currentUser = await requireAuth(['health_centre']);
+    if (!currentUser) return;
+
+    requestId = getRequestId();
+    if (!requestId) {
+        showError('No Request ID', 'No request ID was provided in the URL.');
+        return;
+    }
+
+    // Load request details
+    const { data: request, error: reqErr } = await supabase
+        .from('blood_requests')
+        .select(`
+            *,
+            health_centres ( hospital_name, hospital_address, latitude, longitude, user_id )
+        `)
+        .eq('id', requestId)
+        .single();
+
+    if (reqErr || !request) {
+        showError('Request Not Found', 'This blood request could not be found.');
+        return;
+    }
+
+    // Security — confirm this request belongs to this HC
+    if (request.health_centres?.user_id !== currentUser.id) {
+        showError('Access Denied', 'You are not authorised to track this request.');
+        return;
+    }
+
+    // Check request is in a trackable state
+    if (!['matched', 'open'].includes(request.status)) {
+        showError(
+            'Tracking Not Available',
+            `This request has status "${request.status}" and cannot be tracked.`
+        );
+        return;
+    }
+
+    const hc = request.health_centres;
+    hcLat = parseFloat(request.latitude  ?? hc?.latitude  ?? 0);
+    hcLng = parseFloat(request.longitude ?? hc?.longitude ?? 0);
+
+    document.getElementById('trackTitle').textContent =
+        `Tracking to ${hc?.hospital_name ?? 'Your Facility'}`;
+
+    // Load the accepted match for this request
+    const { data: match } = await supabase
+        .from('matches')
+        .select(`
+            id, donor_id,
+            donors ( blood_type, user_id,
+                profiles ( full_name )
+            )
+        `)
+        .eq('request_id', requestId)
+        .eq('status', 'accepted')
+        .single();
+
+    if (match) {
+        matchId = match.id;
+        const donorName  = match.donors?.profiles?.full_name ?? 'Donor';
+        const bloodType  = match.donors?.blood_type ?? '';
+        document.getElementById('donorName').textContent  = donorName;
+        document.getElementById('donorBlood').textContent = `Blood Type: ${bloodType}`;
+        document.getElementById('trackSubtitle').textContent =
+            `Donor: ${donorName} · ${bloodType}`;
+    }
+
+    // Initialise map centred on hospital
+    const mapResult = await createMap('liveMap', [hcLat, hcLng], 13);
+    map = mapResult.map;
+    L   = mapResult.L;
+
+    // Place hospital marker
+    hospitalMarker = createHospitalMarker(L, map, hcLat, hcLng, hc?.hospital_name);
+
+    // Check if donor is already broadcasting
+    await loadExistingLocation();
+
+    // Subscribe to Realtime updates
+    subscribeToTracking();
+}
+
+// LOAD EXISTING LOCATION (donor already broadcasting)
+async function loadExistingLocation() {
+    const { data: location } = await supabase
+        .from('live_locations')
+        .select('*')
+        .eq('request_id', requestId)
+        .eq('is_active', true)
+        .single();
+
+    if (location) {
+        onLocationUpdate(location);
+    }
+}
+
+// SUBSCRIBE TO REALTIME CHANGES
+function subscribeToTracking() {
+    // Unsubscribe from any existing channel first
+    if (realtimeChannel) {
+        supabase.removeChannel(realtimeChannel);
+    }
+
+    realtimeChannel = supabase
+        .channel(`live_tracking_${requestId}`)
+        .on(
+            'postgres_changes',
+            {
+                event:  '*',          // INSERT and UPDATE
+                schema: 'public',
+                table:  'live_locations',
+                filter: `request_id=eq.${requestId}`,
+            },
+            (payload) => {
+                const location = payload.new;
+
+                if (!location) return;
+
+                // Tracking stopped
+                if (location.is_active === false) {
+                    onTrackingEnded();
+                    return;
+                }
+
+                // New position received
+                onLocationUpdate(location);
+            }
+        )
+        .subscribe((status) => {
+            if (status === 'SUBSCRIBED') {
+                document.getElementById('statusMsg').textContent =
+                    '✅ Connected — Receiving live updates';
+            } else if (status === 'CHANNEL_ERROR') {
+                document.getElementById('statusMsg').textContent =
+                    '❌ Connection error — Try refreshing';
+            }
+        });
+}
+
+// ON LOCATION UPDATE
+function onLocationUpdate(location) {
+    const { latitude, longitude, accuracy, speed } = location;
+    const lat = parseFloat(latitude);
+    const lng = parseFloat(longitude);
+
+    // Hide waiting overlay
+    document.getElementById('waitingOverlay').classList.add('hidden');
+
+    // Place or move donor marker
+    if (!donorMarker) {
+        donorMarker = createDonorMarker(L, map, lat, lng);
+    } else {
+        moveMarker(donorMarker, lat, lng);
+    }
+
+    // Draw/update route
+    routeLine = drawRoute(L, map, [lat, lng], [hcLat, hcLng], routeLine);
+
+    // Fit both markers in view
+    fitMapToBounds(map, lat, lng, hcLat, hcLng);
+
+    // Calculate distance and ETA
+    const distKm   = calcDistance(lat, lng, hcLat, hcLng);
+    const eta      = estimateArrival(distKm, speed);
+    const speedKmh = speed ? (speed * 3.6).toFixed(1) : '0';
+
+    // Update stats
+    document.getElementById('statDistance').textContent = distKm.toFixed(2);
+    document.getElementById('statETA').textContent      = eta;
+    document.getElementById('statSpeed').textContent    = speedKmh;
+    document.getElementById('statAccuracy').textContent =
+        accuracy ? `±${Math.round(accuracy)}m` : '—';
+
+    // Update status bar
+    const now = new Date().toLocaleTimeString('en-NG', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+    document.getElementById('statusMsg').textContent =
+        `📍 Location updated at ${now} · ${distKm.toFixed(2)}km away`;
+
+    // Make live badge pulse
+    const badge = document.getElementById('liveBadge');
+    badge.classList.remove('inactive');
+
+    // Check if donor has arrived (within 50m)
+    if (distKm < 0.05) {
+        document.getElementById('statusMsg').textContent =
+            '🎉 Donor has arrived at your facility!';
+        onTrackingEnded(true);
+    }
+}
+
+// ON TRACKING ENDED
+function onTrackingEnded(arrived = false) {
+    // Unsubscribe from Realtime
+    if (realtimeChannel) {
+        supabase.removeChannel(realtimeChannel);
+        realtimeChannel = null;
+    }
+
+    // Update live badge
+    const badge = document.getElementById('liveBadge');
+    badge.classList.add('inactive');
+    badge.innerHTML = '⬛ ENDED';
+
+    // Show ended overlay
+    document.getElementById('endedOverlay').classList.remove('hidden');
+
+    document.getElementById('statusMsg').textContent =
+        arrived
+            ? '✅ Donor has arrived — tracking complete'
+            : '⏹ Donor stopped sharing location';
+}
+
+// CENTER MAP ON BOTH MARKERS
+window.centerMap = () => {
+    if (donorMarker && map) {
+        const donorLatLng = donorMarker.getLatLng();
+        fitMapToBounds(map, donorLatLng.lat, donorLatLng.lng, hcLat, hcLng);
+    } else if (map) {
+        map.setView([hcLat, hcLng], 14);
+    }
+};
+
+// SHOW ERROR OVERLAY
+function showError(title, msg) {
+    document.getElementById('errorTitle').textContent = title;
+    document.getElementById('errorMsg').textContent   = msg;
+    document.getElementById('errorOverlay').classList.remove('hidden');
+    document.getElementById('waitingOverlay').classList.add('hidden');
+}
+
+// CLEANUP ON PAGE LEAVE
+window.addEventListener('beforeunload', () => {
+    if (realtimeChannel) supabase.removeChannel(realtimeChannel);
+});
+
+init();
+</script>
+</body>
+</html>

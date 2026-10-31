@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Login — BloodLink</title>
+    <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+<div class="auth-page">
+    <div class="auth-card">
+        <div class="auth-logo" style="font-size:40px;">🩸</div>
+        <div class="auth-brand">Blood<span>Link</span></div>
+        <p class="auth-sub">Sign in to your account</p>
+
+        <div id="alert" class="alert"></div>
+
+        <div class="form-group">
+            <label class="form-label">Email Address</label>
+            <input id="email" type="email" class="form-input" placeholder="you@example.com" />
+        </div>
+        <div class="form-group">
+            <label class="form-label">Password</label>
+            <input id="password" type="password" class="form-input" placeholder="••••••••"/>
+            <a href="#" onclick="togglePass('password', this); return false;" style="font-size: 12px; color: var(--txt3); margin-top: 4px; display: inline-block;">Show Password</a>
+        </div>
+        
+        <div>
+        <button id="loginBtn" class="btn btn-red btn-lg" style="margin-top:4px">
+            Sign In
+        </button>
+
+        <div class="auth-divider"><span>New to BloodLink?</span></div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <a href="../pages/register-donor.html" class="btn btn-ghost" style="justify-content:center;font-size:13px">
+                🩸 Join as Donor
+            </a>
+            <a href="../pages/register-hc.html" class="btn btn-ghost" style="justify-content:center;font-size:13px">
+                🏥 Health Centre
+            </a>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+import { supabase, showAlert, redirectByRole } from '../js/supabase.js';
+
+// Redirect if already logged in
+const { data: { session } } = await supabase.auth.getSession();
+if (session) {
+    const { data: profile } = await supabase.from('profiles').select('role').eq('id', session.user.id).single();
+    if (profile) redirectByRole(profile.role);
+}
+
+document.getElementById('loginBtn').addEventListener('click', async () => {
+    const email    = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value;
+    const btn      = document.getElementById('loginBtn');
+
+    if (!email || !password) return showAlert('alert', 'Please fill in all fields.');
+
+    btn.disabled  = true;
+    btn.innerHTML = '<span class="spinner"></span> Signing in...';
+
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+
+    if (error) {
+        showAlert('alert', 'Invalid email or password. Please try again.');
+        btn.disabled  = false;
+        btn.innerHTML = 'Sign In';
+        return;
+    }
+
+    // Get role and redirect
+    const { data: profile } = await supabase
+        .from('profiles').select('role').eq('id', data.user.id).single();
+
+    redirectByRole(profile?.role ?? 'donor');
+});
+
+document.getElementById('password').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('loginBtn').click();
+});
+</script>
+
+<script>
+    function togglePass(inputId, link) {
+        const input=
+        document.getElementById(inputId);
+        if(input.type=== 'password') {
+            input.type='text';
+            link.textContent='Hide password';
+        }else {
+            input.type='password';
+            link.textContent='Show password';
+        }
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Donor Dashboard - BloodLink</title>
+    <link rel="stylesheet" href="../css/style.css"/>
+    <style>
+        /* ── LIVE TRACKING CARD ── */
+        .tracking-card {
+            background: #fff;
+            border: 2px solid #dc2626;
+            border-radius: 12px;
+            padding: 0;
+            margin-bottom: 20px;
+            overflow: hidden;
+            display: none;
+            box-shadow: 0 4px 20px rgba(220,38,38,.15);
+        }
+        .tracking-card.active { display: block; }
+        .tracking-header {
+            background: #dc2626;
+            color: #fff;
+            padding: 12px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .tracking-header-title {
+            font-weight: 700;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .live-dot {
+            width: 10px; height: 10px;
+            background: #fff;
+            border-radius: 50%;
+            animation: livePulse 1.2s infinite;
+            display: inline-block;
+        }
+        @keyframes livePulse {
+            0%,100% { opacity: 1; transform: scale(1); }
+            50%      { opacity: .4; transform: scale(.8); }
+        }
+        .tracking-body { padding: 16px 18px; }
+        .tracking-info {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+        .tracking-stat {
+            background: #f4f6f9;
+            border-radius: 8px;
+            padding: 12px;
+            text-align: center;
+        }
+        .tracking-stat-val {
+            font-size: 18px;
+            font-weight: 700;
+            color: #dc2626;
+            font-family: 'Space Grotesk', sans-serif;
+        }
+        .tracking-stat-lbl {
+            font-size: 11px;
+            color: #94a3b8;
+            margin-top: 2px;
+        }
+        #donorMap {
+            height: 220px;
+            border-radius: 8px;
+            overflow: hidden;
+            margin-bottom: 14px;
+            border: 1px solid #e2e8f0;
+        }
+        .tracking-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .btn-navigate {
+            background: #2563eb;
+            color: #fff;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-family: inherit;
+        }
+        .btn-arrived {
+            background: #16a34a;
+            color: #fff;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        .btn-stop-track {
+            background: transparent;
+            color: #94a3b8;
+            border: 1px solid #e2e8f0;
+            padding: 10px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        .gps-status {
+            font-size: 12px;
+            color: #94a3b8;
+            margin-top: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+    </style>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="../pages/dashboard-donor.html">🩸 <span>BloodLink</span></a>
+    <div class="navbar-actions">
+        <span class="nav-role-pill donor">🩸 Donor</span>
+        <span class="navbar-user" id="navUser"></span>
+        <button id="logoutBtn" class="btn btn-ghost btn-sm">Logout</button>
+    </div>
+</nav>
+
+<div class="page-layout">
+    <div class="sidebar">
+        <div class="sidebar-label">MENU</div>
+        <a class="sidebar-item active" href="../pages/dashboard-donor.html">🏠 Dashboard</a>
+        <a class="sidebar-item" href="../pages/profile.html">👤 My Profile</a>
+        <div class="sidebar-label">ACCOUNT</div>
+        <button class="sidebar-item" id="sideLogout">🚪 Logout</button>
+    </div>
+
+    <div class="main">
+        <div class="page-title" id="greeting">Welcome back 👋</div>
+        <p class="page-sub">Your donor overview and active alerts</p>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-val" id="statAlerts">—</div>
+                <div class="stat-label">ALERTS RECEIVED</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-val" id="statAccepted" style="color:var(--green)">—</div>
+                <div class="stat-label">ACCEPTED</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-val" id="statDonations" style="color:var(--blue)">—</div>
+                <div class="stat-label">DONATIONS</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-val" id="statPending" style="color:var(--orange)">—</div>
+                <div class="stat-label">PENDING</div>
+            </div>
+        </div>
+
+        <!-- LIVE TRACKING CARD — hidden until donor accepts -->
+        <div class="tracking-card" id="trackingCard">
+            <div class="tracking-header">
+                <div class="tracking-header-title">
+                    <span class="live-dot"></span>
+                    LIVE · You are being tracked
+                </div>
+                <span id="trackingHospitalName" style="font-size:13px;opacity:.9"></span>
+            </div>
+            <div class="tracking-body">
+                <div class="tracking-info">
+                    <div class="tracking-stat">
+                        <div class="tracking-stat-val" id="trackDistance">—</div>
+                        <div class="tracking-stat-lbl">KM TO HOSPITAL</div>
+                    </div>
+                    <div class="tracking-stat">
+                        <div class="tracking-stat-val" id="trackETA">—</div>
+                        <div class="tracking-stat-lbl">EST. ARRIVAL</div>
+                    </div>
+                </div>
+
+                <!-- Mini map showing donor position + hospital -->
+                <div id="donorMap"></div>
+
+                <div class="tracking-actions">
+                    <button class="btn-navigate" id="navigateBtn">
+                        🗺️ Open Navigation
+                    </button>
+                    <button class="btn-arrived" id="arrivedBtn">
+                        ✅ I Have Arrived
+                    </button>
+                    <button class="btn-stop-track" id="stopTrackBtn">
+                        Stop Sharing Location
+                    </button>
+                </div>
+                <div class="gps-status" id="gpsStatus">
+                    📡 Waiting for GPS signal...
+                </div>
+            </div>
+        </div>
+
+        <!-- Donor availability status bar -->
+        <div class="status-bar">
+            <div class="flex items-center">
+                <div class="blood-pill" id="bloodPill">—</div>
+                <div>
+                    <div style="font-weight:600;font-size:14px">Donor Availability</div>
+                    <div class="text-sm text-muted" id="donorMeta">Loading...</div>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <span id="availLabel" class="text-sm font-bold"></span>
+                <label class="toggle">
+                    <input type="checkbox" id="availToggle"/>
+                    <span class="tog-slider"></span>
+                </label>
+            </div>
+        </div>
+
+        <!-- Update static location -->
+        <div class="card">
+            <div class="card-title">📍 My Location</div>
+            <p class="text-sm text-muted" style="margin-bottom:12px">
+                Keep your location updated so blood requests near you can find you.
+            </p>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+                <button id="updateLocBtn" class="btn btn-ghost btn-sm">📍 Update My Location</button>
+                <span id="locStatus" class="text-sm text-muted"></span>
+            </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="tabs">
+            <div class="tab active" data-tab="alerts">Active Alerts</div>
+            <div class="tab" data-tab="history">History</div>
+        </div>
+
+        <div class="tab-panel active" id="tab-alerts">
+            <div id="alertsList"></div>
+        </div>
+        <div class="tab-panel" id="tab-history">
+            <div id="historyList"></div>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+import {
+    supabase, requireAuth, statusBadge, urgencyBadge,
+    formatDate, setLoading,
+    upsertLiveLocation, stopLiveTracking, calcDistance, estimateArrival
+} from '../js/supabase.js';
+
+import {
+    createMap, createDonorMarker, createHospitalMarker,
+    moveMarker, drawRoute, fitMapToBounds
+} from '../js/map.js';
+
+// STATE
+let currentUser   = null;
+let donorProfile  = null;
+
+// Tracking state: all null when not tracking
+let trackingState = {
+    matchId:      null,
+    requestId:    null,
+    hospitalLat:  null,
+    hospitalLng:  null,
+    hospitalName: null,
+    watchId:      null,   // navigator.geolocation.watchPosition ID
+    map:          null,
+    donorMarker:  null,
+    hospitalMarker: null,
+    routeLine:    null,
+    L:            null,
+};
+
+// INIT
+async function init() {
+    currentUser = await requireAuth(['donor']);
+    if (!currentUser) return;
+
+    document.getElementById('navUser').textContent  = currentUser.full_name;
+    document.getElementById('greeting').textContent =
+        `Welcome back, ${currentUser.full_name.split(' ')[0]} 👋`;
+
+    const { data: donor } = await supabase
+        .from('donors').select('*').eq('user_id', currentUser.id).single();
+
+    if (!donor) return;
+    donorProfile = donor;
+
+    document.getElementById('bloodPill').textContent = donor.blood_type;
+    document.getElementById('donorMeta').textContent =
+        `${donor.total_donations} donation(s) · ${donor.state || 'Location not set'}`;
+
+    const toggle = document.getElementById('availToggle');
+    toggle.checked = donor.is_available;
+    setAvailLabel(donor.is_available);
+
+    toggle.addEventListener('change', async () => {
+        await supabase.from('donors')
+            .update({ is_available: toggle.checked })
+            .eq('id', donor.id);
+        setAvailLabel(toggle.checked);
+    });
+
+    // Check if donor has an active tracking session already
+    // (e.g. they refreshed the page mid-tracking)
+    await checkForActiveTracking();
+
+    await Promise.all([loadAlerts(), loadHistory()]);
+}
+
+function setAvailLabel(val) {
+    const el = document.getElementById('availLabel');
+    el.textContent = val ? '✅ Available' : '⛔ Unavailable';
+    el.style.color = val ? 'var(--green)' : 'var(--red)';
+}
+
+// CHECK IF ALREADY TRACKING (page refresh recovery)
+async function checkForActiveTracking() {
+    if (!donorProfile) return;
+
+    const { data: location } = await supabase
+        .from('live_locations')
+        .select(`
+            *,
+            matches (
+                id, request_id,
+                blood_requests (
+                    latitude, longitude,
+                    health_centres ( hospital_name )
+                )
+            )
+        `)
+        .eq('donor_id', donorProfile.id)
+        .eq('is_active', true)
+        .single();
+
+    if (!location) return;
+
+    // Resume tracking from where we left off
+    const req = location.matches?.blood_requests;
+    const hc  = req?.health_centres;
+
+    await startTracking(
+        location.match_id,
+        location.request_id,
+        req?.latitude,
+        req?.longitude,
+        hc?.hospital_name ?? 'Hospital'
+    );
+}
+
+// LOAD ACTIVE ALERTS
+async function loadAlerts() {
+    const { data: matches } = await supabase
+        .from('matches')
+        .select(`
+            *,
+            blood_requests (
+                blood_type_needed, units_needed, urgency,
+                latitude, longitude,
+                health_centres ( hospital_name, hospital_address, state )
+            )
+        `)
+        .eq('donor_id', donorProfile.id)
+        .eq('status', 'pending')
+        .order('created_at', { ascending: false });
+
+    const container = document.getElementById('alertsList');
+    document.getElementById('statPending').textContent = matches?.length ?? 0;
+
+    if (!matches?.length) {
+        container.innerHTML = `
+            <div class="empty-state">
+                <div class="icon">📲</div>
+                <p>No active alerts right now.</p>
+                <p class="text-sm">Make sure you're marked as available to receive alerts.</p>
+            </div>`;
+        return;
+    }
+
+    container.innerHTML = matches.map(m => {
+        const req = m.blood_requests;
+        const hc  = req?.health_centres;
+        return `
+        <div class="req-card" style="border-left-color:var(--orange)">
+            <div class="req-top">
+                ${urgencyBadge(req?.urgency ?? 'urgent')}
+                <span class="badge badge-orange">NEW ALERT</span>
+                <span class="req-blood">${req?.blood_type_needed ?? '—'}</span>
+            </div>
+            <div class="req-hosp">${hc?.hospital_name ?? 'Unknown Hospital'}</div>
+            <div class="req-meta">
+                ${req?.units_needed ?? 1} unit(s) needed ·
+                ~${m.distance_km ?? '?'}km away ·
+                ${hc?.state ?? ''} ·
+                Alerted ${formatDate(m.created_at)}
+            </div>
+            <div class="req-actions">
+                <button class="btn btn-green btn-sm"
+                    onclick="respond('${m.id}','accepted','${hc?.hospital_name ?? ''}','${req?.latitude ?? ''}','${req?.longitude ?? ''}','${m.request_id}')">
+                    ✅ Accept
+                </button>
+                <button class="btn btn-ghost btn-sm"
+                    onclick="respond('${m.id}','declined','','','','')">
+                    Decline
+                </button>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+// LOAD HISTORY
+async function loadHistory() {
+    const { data: matches } = await supabase
+        .from('matches')
+        .select(`
+            *,
+            blood_requests (
+                blood_type_needed, units_needed, urgency,
+                health_centres ( hospital_name )
+            )
+        `)
+        .eq('donor_id', donorProfile.id)
+        .neq('status', 'pending')
+        .order('created_at', { ascending: false });
+
+    const container = document.getElementById('historyList');
+    const total    = matches?.length ?? 0;
+    const accepted = matches?.filter(m => m.status === 'accepted').length ?? 0;
+
+    document.getElementById('statAlerts').textContent    = total;
+    document.getElementById('statAccepted').textContent  = accepted;
+    document.getElementById('statDonations').textContent = donorProfile.total_donations;
+
+    if (!matches?.length) {
+        container.innerHTML = `
+            <div class="empty-state">
+                <div class="icon">📋</div>
+                <p>No alert history yet.</p>
+            </div>`;
+        return;
+    }
+
+    container.innerHTML = matches.map(m => {
+        const req = m.blood_requests;
+        const hc  = req?.health_centres;
+        return `
+        <div class="req-card"
+            style="opacity:${['declined','expired'].includes(m.status) ? .6 : 1}">
+            <div class="req-top">
+                ${urgencyBadge(req?.urgency ?? 'urgent')}
+                ${statusBadge(m.status)}
+                <span class="req-blood">${req?.blood_type_needed ?? '—'}</span>
+            </div>
+            <div class="req-hosp">${hc?.hospital_name ?? 'Unknown Hospital'}</div>
+            <div class="req-meta">
+                ${req?.units_needed ?? 1} unit(s) ·
+                ~${m.distance_km ?? '?'}km ·
+                ${formatDate(m.created_at)}
+            </div>
+        </div>`;
+    }).join('');
+}
+
+// RESPOND TO MATCH
+// Extended from original: tracking starts after accept
+window.respond = async (matchId, response, hospitalName, hcLat, hcLng, requestId) => {
+
+    // Update match status (existing logic — unchanged)
+    await supabase.from('matches').update({
+        status:       response,
+        responded_at: new Date().toISOString(),
+    }).eq('id', matchId);
+
+    if (response === 'accepted') {
+        // Update request status (existing logic — unchanged)
+        await supabase.from('blood_requests')
+            .update({ status: 'matched' }).eq('id', requestId);
+
+        // Mark donor unavailable (existing logic — unchanged)
+        await supabase.from('donors')
+            .update({ is_available: false }).eq('id', donorProfile.id);
+
+        document.getElementById('availToggle').checked = false;
+        setAvailLabel(false);
+
+        // NEW: Start live tracking
+        if (hcLat && hcLng) {
+            await startTracking(
+                matchId,
+                requestId,
+                parseFloat(hcLat),
+                parseFloat(hcLng),
+                hospitalName
+            );
+        } else {
+            alert(`✅ You accepted! Please head to ${hospitalName}. Thank you!`);
+        }
+    }
+
+    await loadAlerts();
+    await loadHistory();
+};
+
+// START LIVE TRACKING
+async function startTracking(matchId, requestId, hcLat, hcLng, hospitalName) {
+
+    // Save to tracking state
+    trackingState.matchId      = matchId;
+    trackingState.requestId    = requestId;
+    trackingState.hospitalLat  = hcLat;
+    trackingState.hospitalLng  = hcLng;
+    trackingState.hospitalName = hospitalName;
+
+    // Show the tracking card
+    const card = document.getElementById('trackingCard');
+    card.classList.add('active');
+    document.getElementById('trackingHospitalName').textContent = hospitalName;
+
+    // Set up navigation button
+    document.getElementById('navigateBtn').onclick = () => {
+        window.open(
+            `https://www.google.com/maps/dir/?api=1&destination=${hcLat},${hcLng}&travelmode=driving`,
+            '_blank'
+        );
+    };
+
+    // Initialize the mini map centered on hospital
+    const { map, L } = await createMap('donorMap', [hcLat, hcLng], 13);
+    trackingState.map = map;
+    trackingState.L   = L;
+
+    // Place hospital marker
+    trackingState.hospitalMarker = createHospitalMarker(L, map, hcLat, hcLng, hospitalName);
+
+    // Start GPS watching
+    if (!navigator.geolocation) {
+        document.getElementById('gpsStatus').textContent =
+            '❌ Geolocation not supported by your browser.';
+        return;
+    }
+
+    document.getElementById('gpsStatus').textContent = '📡 Acquiring GPS signal...';
+
+    trackingState.watchId = navigator.geolocation.watchPosition(
+        onPositionUpdate,
+        onPositionError,
+        {
+            enableHighAccuracy: true,
+            maximumAge:         3000,   // accept cached position up to 3s old
+            timeout:            10000,  // wait up to 10s for fix
+        }
+    );
+}
+
+// ON EVERY GPS UPDATE (fires every ~5 seconds)
+async function onPositionUpdate(position) {
+    const { latitude, longitude, accuracy, heading, speed } = position.coords;
+
+    // Update or insert location in Supabase
+    await upsertLiveLocation(
+        trackingState.matchId,
+        donorProfile.id,
+        trackingState.requestId,
+        { latitude, longitude, accuracy, heading, speed }
+    );
+
+    // Update or create donor marker on map
+    if (!trackingState.donorMarker) {
+        trackingState.donorMarker = createDonorMarker(
+            trackingState.L, trackingState.map, latitude, longitude
+        );
+    } else {
+        moveMarker(trackingState.donorMarker, latitude, longitude);
+    }
+
+    // Draw/update route line
+    trackingState.routeLine = drawRoute(
+        trackingState.L,
+        trackingState.map,
+        [latitude, longitude],
+        [trackingState.hospitalLat, trackingState.hospitalLng],
+        trackingState.routeLine
+    );
+
+    // Fit map to show both donor and hospital
+    fitMapToBounds(
+        trackingState.map,
+        latitude, longitude,
+        trackingState.hospitalLat, trackingState.hospitalLng
+    );
+
+    // Calculate distance and ETA
+    const distKm = calcDistance(
+        latitude, longitude,
+        trackingState.hospitalLat, trackingState.hospitalLng
+    );
+    const eta = estimateArrival(distKm, speed);
+
+    document.getElementById('trackDistance').textContent = distKm.toFixed(2);
+    document.getElementById('trackETA').textContent      = eta;
+    document.getElementById('gpsStatus').textContent     =
+        `📡 GPS active · Accuracy: ±${Math.round(accuracy ?? 0)}m`;
+
+    // Auto-arrive if donor is within 50 metres of hospital
+    if (distKm < 0.05) {
+        document.getElementById('gpsStatus').textContent =
+            '✅ You have arrived at the hospital!';
+        await handleArrival();
+    }
+}
+
+function onPositionError(err) {
+    document.getElementById('gpsStatus').textContent =
+        `❌ GPS error: ${err.message}. Please enable location permissions.`;
+}
+
+// DONOR MARKS ARRIVAL
+async function handleArrival() {
+    // Stop GPS watching
+    if (trackingState.watchId !== null) {
+        navigator.geolocation.clearWatch(trackingState.watchId);
+        trackingState.watchId = null;
+    }
+
+    // Stop tracking in DB
+    await stopLiveTracking(trackingState.matchId);
+
+    // Mark request fulfilled
+    await supabase.from('blood_requests')
+        .update({ status: 'fulfilled' })
+        .eq('id', trackingState.requestId);
+
+    // Increment donor's donation count
+    await supabase.from('donors')
+        .update({ total_donations: donorProfile.total_donations + 1 })
+        .eq('id', donorProfile.id);
+
+    // Hide tracking card
+    document.getElementById('trackingCard').classList.remove('active');
+
+    // Reset tracking state
+    trackingState = {
+        matchId: null, requestId: null,
+        hospitalLat: null, hospitalLng: null, hospitalName: null,
+        watchId: null, map: null,
+        donorMarker: null, hospitalMarker: null,
+        routeLine: null, L: null,
+    };
+
+    alert('🎉 Thank you! Your arrival has been confirmed. You have saved a life!');
+    await loadHistory();
+}
+
+// ARRIVED BUTTON
+document.getElementById('arrivedBtn').addEventListener('click', async () => {
+    if (!confirm('Confirm you have arrived at the hospital?')) return;
+    await handleArrival();
+});
+
+// STOP TRACKING BUTTON
+document.getElementById('stopTrackBtn').addEventListener('click', async () => {
+    if (!confirm('Stop sharing your location? The health centre will no longer see you.')) return;
+
+    if (trackingState.watchId !== null) {
+        navigator.geolocation.clearWatch(trackingState.watchId);
+        trackingState.watchId = null;
+    }
+
+    if (trackingState.matchId) {
+        await stopLiveTracking(trackingState.matchId);
+    }
+
+    document.getElementById('trackingCard').classList.remove('active');
+    document.getElementById('gpsStatus').textContent = '📡 Tracking stopped.';
+});
+
+// UPDATE STATIC LOCATION
+document.getElementById('updateLocBtn').addEventListener('click', () => {
+    const btn    = document.getElementById('updateLocBtn');
+    const status = document.getElementById('locStatus');
+    setLoading(btn, true);
+
+    navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+            await supabase.from('donors').update({
+                latitude:  pos.coords.latitude,
+                longitude: pos.coords.longitude,
+            }).eq('id', donorProfile.id);
+            status.textContent = `✅ Location updated`;
+            status.style.color = 'var(--green)';
+            setLoading(btn, false, '📍 Update My Location');
+        },
+        () => {
+            status.textContent = '❌ Could not get location.';
+            status.style.color = 'var(--red)';
+            setLoading(btn, false, '📍 Update My Location');
+        }
+    );
+});
+
+// TABS
+document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById(`tab-${tab.dataset.tab}`).classList.add('active');
+    });
+});
+
+// LOGOUT
+const logoutFn = async () => {
+    // Stop tracking before logout
+    if (trackingState.watchId !== null) {
+        navigator.geolocation.clearWatch(trackingState.watchId);
+    }
+    await supabase.auth.signOut();
+    window.location.href = 'login.html';
+};
+document.getElementById('logoutBtn').addEventListener('click', logoutFn);
+document.getElementById('sideLogout').addEventListener('click', logoutFn);
+
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin Dashboard - BloodLink</title>
+    <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="../pages/dashboard-admin.html">🩸 BloodLink</a>
+    <div class="navbar-actions">
+        <span class="nav-role-pill admin">⚙️ Admin</span>
+        <span class="navbar-user" id="navUser"></span>
+        <a id="logoutBtn" class="btn btn-ghost btn-sm" href="../pages/login.html">Logout</a>
+    </div>
+</nav>
+
+<div class="page-layout">
+    <div class="sidebar">
+        <div class="sidebar-label">ADMIN PANEL</div>
+        <a class="sidebar-item active" href="../pages/dashboard-admin.html">📊 Overview</a>
+        <button class="sidebar-item" onclick="showSection('codes')">🔑 Access Codes</button>
+        <button class="sidebar-item" onclick="showSection('centres')">🏥 Health Centres</button>
+        <button class="sidebar-item" onclick="showSection('donors')">🩸 Donors</button>
+        <button class="sidebar-item" onclick="showSection('requests')">📋 All Requests</button>
+        <div class="sidebar-label">ACCOUNT</div>
+        <a class="sidebar-item" id="sideLogout" href="../pages/login.html">🚪 Logout</a>
+    </div>
+
+    <div class="main">
+
+        <div id="section-overview">
+            <div class="page-title">Admin Dashboard</div>
+            <p class="page-sub">BloodLink system overview</p>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-val" id="statCodes" style="color:var(--purple)">—</div>
+                    <div class="stat-label">CODES ISSUED</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-val" id="statHC" style="color:var(--blue)">—</div>
+                    <div class="stat-label">HEALTH CENTRES</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-val" id="statDonors" style="color:var(--red)">—</div>
+                    <div class="stat-label">DONORS</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-val" id="statRequests" style="color:var(--orange)">—</div>
+                    <div class="stat-label">TOTAL REQUESTS</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">⚡ Quick Actions</div>
+                <div style="display:flex;gap:10px;flex-wrap:wrap">
+                    <button class="btn btn-blue" onclick="showSection('codes')">🔑 Generate New Code</button>
+                    <button class="btn btn-ghost" onclick="showSection('centres')">🏥 View Health Centres</button>
+                    <button class="btn btn-ghost" onclick="showSection('donors')">🩸 View All Donors</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="section-codes" class="hidden">
+            <div class="page-title">🔑 Access Codes</div>
+            <p class="page-sub">Generate and manage health centre registration codes</p>
+
+            <div class="card">
+                <div class="card-title">Generate New Code</div>
+                <div id="codeAlert" class="alert"></div>
+
+                <!-- Generated code display (hidden until generated) -->
+                <div id="generatedCodeBox" class="hidden">
+                    <div class="code-display">
+                        <div>
+                            <div class="text-xs text-muted" style="margin-bottom:4px">GENERATED CODE</div>
+                            <div class="code-text" id="generatedCode">—</div>
+                        </div>
+                        <button class="btn btn-blue btn-sm code-copy" onclick="copyCode()">
+                            📋 Copy
+                        </button>
+                    </div>
+                    <div class="alert alert-success show" id="codeSuccessMsg"></div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Hospital / Health Centre Name *</label>
+                        <input id="codeHospName" type="text" class="form-input"
+                            placeholder="e.g. BSUTH Makurdi" />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">State *</label>
+                        <input id="codeState" type="text" class="form-input"
+                            placeholder="e.g. Benue" />
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Hospital Address</label>
+                    <input id="codeAddress" type="text" class="form-input"
+                        placeholder="Full address of the health centre" />
+                </div>
+
+                <button id="generateBtn" class="btn btn-blue">
+                    🔑 Generate Access Code
+                </button>
+            </div>
+
+            <!-- All Codes Table -->
+            <div class="card">
+                <div class="card-title" style="justify-content:space-between">
+                    All Codes
+                    <button class="btn btn-ghost btn-sm" onclick="loadCodes()">🔄 Refresh</button>
+                </div>
+                <div id="codesTable">
+                    <div class="empty-state" style="padding:24px"><span class="spinner spinner-dark"></span></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="section-centres" class="hidden">
+            <div class="page-title">🏥 Health Centres</div>
+            <p class="page-sub">All registered and verified health centres</p>
+            <div class="card">
+                <div id="centresTable">
+                    <div class="empty-state" style="padding:24px"><span class="spinner spinner-dark"></span></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="section-donors" class="hidden">
+            <div class="page-title">🩸 Donors</div>
+            <p class="page-sub">All registered blood donors</p>
+            <div class="card">
+                <div id="donorsTable">
+                    <div class="empty-state" style="padding:24px"><span class="spinner spinner-dark"></span></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="section-requests" class="hidden">
+            <div class="page-title">📋 All Blood Requests</div>
+            <p class="page-sub">Every blood request across all health centres</p>
+            <div id="requestsList">
+                <div class="empty-state" style="padding:24px"><span class="spinner spinner-dark"></span></div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script type="module">
+import { supabase, requireAuth, generateCode, showAlert, setLoading, formatDate, statusBadge, urgencyBadge } from '../js/supabase.js';
+
+let currentUser  = null;
+let lastGenCode  = '';
+
+async function init() {
+    currentUser = await requireAuth(['admin']);
+    if (!currentUser) return;
+    document.getElementById('navUser').textContent = currentUser.full_name;
+    await loadOverviewStats();
+}
+
+// OVERVIEW STATS 
+async function loadOverviewStats() {
+    const [codes, hcs, donors, requests] = await Promise.all([
+        supabase.from('health_centre_codes').select('id', { count: 'exact', head: true }),
+        supabase.from('health_centres').select('id', { count: 'exact', head: true }),
+        supabase.from('donors').select('id', { count: 'exact', head: true }),
+        supabase.from('blood_requests').select('id', { count: 'exact', head: true }),
+    ]);
+    document.getElementById('statCodes').textContent    = codes.count ?? 0;
+    document.getElementById('statHC').textContent       = hcs.count ?? 0;
+    document.getElementById('statDonors').textContent   = donors.count ?? 0;
+    document.getElementById('statRequests').textContent = requests.count ?? 0;
+}
+
+// SECTION SWITCHING
+window.showSection = (section) => {
+    document.querySelectorAll('[id^="section-"]').forEach(el => el.classList.add('hidden'));
+    document.getElementById(`section-${section}`).classList.remove('hidden');
+    document.querySelectorAll('.sidebar-item').forEach(i => i.classList.remove('active'));
+
+    if (section === 'codes')    { loadCodes(); }
+    if (section === 'centres')  { loadCentres(); }
+    if (section === 'donors')   { loadDonors(); }
+    if (section === 'requests') { loadRequests(); }
+};
+
+// GENERATE CODE
+document.getElementById('generateBtn').addEventListener('click', async () => {
+    const hospitalName = document.getElementById('codeHospName').value.trim();
+    const state        = document.getElementById('codeState').value.trim();
+    const address      = document.getElementById('codeAddress').value.trim();
+    const btn          = document.getElementById('generateBtn');
+
+    if (!hospitalName || !state) {
+        return showAlert('codeAlert', 'Hospital name and state are required.');
+    }
+
+    setLoading(btn, true);
+
+    // Generate unique code
+    let code = generateCode();
+
+    // Ensure uniqueness
+    let exists = true;
+    while (exists) {
+        const { data } = await supabase
+            .from('health_centre_codes').select('id').eq('code', code).single();
+        if (!data) { exists = false; } else { code = generateCode(); }
+    }
+
+    const { error } = await supabase.from('health_centre_codes').insert({
+        code,
+        hospital_name:    hospitalName,
+        hospital_address: address || null,
+        state,
+        is_used:          false,
+        created_by:       currentUser.id,
+    });
+
+    setLoading(btn, false, '🔑 Generate Access Code');
+
+    if (error) {
+        showAlert('codeAlert', 'Failed to generate code: ' + error.message);
+        return;
+    }
+
+    // Show generated code
+    lastGenCode = code;
+    document.getElementById('generatedCode').textContent = code;
+    document.getElementById('codeSuccessMsg').textContent =
+        `✅ Code generated for ${hospitalName}. Share this code with the health centre so they can register.`;
+    document.getElementById('generatedCodeBox').classList.remove('hidden');
+
+    // Clear form
+    document.getElementById('codeHospName').value = '';
+    document.getElementById('codeState').value    = '';
+    document.getElementById('codeAddress').value  = '';
+
+    loadCodes();
+    loadOverviewStats();
+});
+
+// COPY CODE
+window.copyCode = () => {
+    navigator.clipboard.writeText(lastGenCode);
+    alert(`Code "${lastGenCode}" copied to clipboard!`);
+};
+
+// LOAD CODES TABLE
+window.loadCodes = async () => {
+    const { data: codes } = await supabase
+        .from('health_centre_codes')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+    const container = document.getElementById('codesTable');
+
+    if (!codes?.length) {
+        container.innerHTML = `<div class="empty-state"><p>No codes generated yet.</p></div>`;
+        return;
+    }
+
+    container.innerHTML = `
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>CODE</th>
+                    <th>HOSPITAL</th>
+                    <th>STATE</th>
+                    <th>STATUS</th>
+                    <th>CREATED</th>
+                    <th>USED ON</th>
+                </tr>
+            </thead>
+            <tbody>
+                ${codes.map(c => `
+                <tr>
+                    <td>
+                        <span style="font-family:monospace;font-weight:700;font-size:14px;color:var(--blue);letter-spacing:2px">
+                            ${c.code}
+                        </span>
+                    </td>
+                    <td>${c.hospital_name}</td>
+                    <td>${c.state ?? '—'}</td>
+                    <td>
+                        ${c.is_used
+                            ? '<span class="badge badge-grey">USED</span>'
+                            : '<span class="badge badge-green">AVAILABLE</span>'}
+                    </td>
+                    <td>${formatDate(c.created_at)}</td>
+                    <td>${c.used_at ? formatDate(c.used_at) : '—'}</td>
+                </tr>`).join('')}
+            </tbody>
+        </table>`;
+};
+
+// LOAD CENTRES 
+async function loadCentres() {
+    const { data: centres } = await supabase
+        .from('health_centres')
+        .select('*, profiles(full_name, phone)')
+        .order('created_at', { ascending: false });
+
+    const container = document.getElementById('centresTable');
+
+    if (!centres?.length) {
+        container.innerHTML = `<div class="empty-state"><p>No health centres registered yet.</p></div>`;
+        return;
+    }
+
+    container.innerHTML = `
+        <table class="table">
+            <thead>
+                <tr><th>HOSPITAL</th><th>STATE</th><th>CONTACT</th><th>PHONE</th><th>VERIFIED</th><th>JOINED</th></tr>
+            </thead>
+            <tbody>
+                ${centres.map(c => `
+                <tr>
+                    <td style="font-weight:600">${c.hospital_name}</td>
+                    <td>${c.state ?? '—'}</td>
+                    <td>${c.profiles?.full_name ?? '—'}</td>
+                    <td>${c.profiles?.phone ?? '—'}</td>
+                    <td><span class="badge ${c.is_verified ? 'badge-green' : 'badge-orange'}">${c.is_verified ? '✅ YES' : 'PENDING'}</span></td>
+                    <td>${formatDate(c.created_at)}</td>
+                </tr>`).join('')}
+            </tbody>
+        </table>`;
+}
+
+// LOAD DONORS
+async function loadDonors() {
+    const { data: donors } = await supabase
+        .from('donors')
+        .select('*, profiles(full_name, phone)')
+        .order('created_at', { ascending: false });
+
+    const container = document.getElementById('donorsTable');
+
+    if (!donors?.length) {
+        container.innerHTML = `<div class="empty-state"><p>No donors registered yet.</p></div>`;
+        return;
+    }
+
+    container.innerHTML = `
+        <table class="table">
+            <thead>
+                <tr><th>NAME</th><th>BLOOD TYPE</th><th>STATE</th><th>PHONE</th><th>AVAILABLE</th><th>DONATIONS</th></tr>
+            </thead>
+            <tbody>
+                ${donors.map(d => `
+                <tr>
+                    <td style="font-weight:600">${d.profiles?.full_name ?? '—'}</td>
+                    <td><span class="badge badge-red">${d.blood_type}</span></td>
+                    <td>${d.state ?? '—'}</td>
+                    <td>${d.profiles?.phone ?? '—'}</td>
+                    <td><span class="badge ${d.is_available ? 'badge-green' : 'badge-grey'}">${d.is_available ? 'YES' : 'NO'}</span></td>
+                    <td>${d.total_donations}</td>
+                </tr>`).join('')}
+            </tbody>
+        </table>`;
+}
+
+// LOAD REQUESTS
+async function loadRequests() {
+    const { data: requests } = await supabase
+        .from('blood_requests')
+        .select('*, health_centres(hospital_name), matches(id)')
+        .order('created_at', { ascending: false })
+        .limit(50);
+
+    const container = document.getElementById('requestsList');
+
+    if (!requests?.length) {
+        container.innerHTML = `<div class="empty-state"><p>No requests yet.</p></div>`;
+        return;
+    }
+
+    container.innerHTML = requests.map(r => `
+        <div class="req-card">
+            <div class="req-top">
+                ${urgencyBadge(r.urgency)}
+                ${statusBadge(r.status)}
+                <span class="req-blood">${r.blood_type_needed}</span>
+            </div>
+            <div class="req-hosp">${r.health_centres?.hospital_name ?? 'Unknown'}</div>
+            <div class="req-meta">
+                ${r.units_needed} unit(s) ·
+                ${r.matches?.length ?? 0} donor(s) alerted ·
+                ${formatDate(r.created_at)}
+            </div>
+        </div>`).join('');
+}
+
+// LOGOUT
+const logoutFn = async () => { await supabase.auth.signOut(); window.location.href = '../pages/login.html'; };
+document.getElementById('logoutBtn').addEventListener('click', logoutFn);
+document.getElementById('sideLogout').addEventListener('click', logoutFn);
+
+init();
+</script>
+</body>
+</html>

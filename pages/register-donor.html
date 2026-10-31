@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Register as Donor - BloodLink</title>
+    <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+<div class="auth-page">
+    <div class="auth-card" style="max-width:480px">
+        <div class="auth-logo" style="font-size:36px">🩸</div>
+        <div class="auth-brand">Blood<span>Link</span></div>
+        <p class="auth-sub">Register as a Blood Donor</p>
+
+        <div id="alert" class="alert"></div>
+
+        <div id="step1">
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">First Name *</label>
+                    <input id="firstName" type="text" class="form-input" placeholder="William"/>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Last Name *</label>
+                    <input id="lastName" type="text" class="form-input" placeholder="Butcher"/>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Phone Number *</label>
+                <input id="phone" type="tel" class="form-input" placeholder="+2348012345678"/>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Email Address *</label>
+                <input id="email" type="email" class="form-input" placeholder="you@example.com"/>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Password</label>
+                <input id="password" type="password" class="form-input" placeholder="••••••••"/>
+                <a href="#" onclick="togglePass('password', this); return false;" style="font-size: 12px; color: var(--txt3); margin-top: 4px; display: inline-block;">Show Password</a>
+            </div>
+        </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">Blood Type *</label>
+                    <select id="bloodType" class="form-select">
+                        <option value="">Select type</option>
+                        <option>A+</option><option>A-</option>
+                        <option>B+</option><option>B-</option>
+                        <option>AB+</option><option>AB-</option>
+                        <option>O+</option><option>O-</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">State *</label>
+                    <input id="state" type="text" class="form-input" placeholder="e.g. Benue"/>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Address (optional)</label>
+                <input id="address" type="text" class="form-input" placeholder="General area / LGA"/>
+            </div>
+
+            <button id="registerBtn" class="btn btn-red btn-lg">
+                Create Donor Account
+            </button>
+            <p class="auth-footer">
+                Already have an account? <a href="../pages/login.html">Sign in</a>
+            </p>
+            <p class="auth-footer" style="margin-top:6px">
+                Registering a health centre? <a href="../pages/register-hc.html">Click here</a>
+            </p>
+        </div>
+
+        <div id="step2" class="hidden" style="text-align:center;padding:20px 0">
+            <div style="font-size:52px;margin-bottom:16px">✅</div>
+            <h2 style="margin-bottom:8px;font-size:20px">Account Created!</h2>
+            <p style="color:var(--txt3);font-size:14px;margin-bottom:24px">
+                Your donor account has been created. You can now log in and start submitting blood requests.
+            </p>
+            <a href="../pages/login.html" class="btn btn-red">Go to Login</a>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+import { supabase, showAlert, setLoading } from '../js/supabase.js';
+
+document.getElementById('registerBtn').addEventListener('click', async () => {
+    const firstName = document.getElementById('firstName').value.trim();
+    const lastName  = document.getElementById('lastName').value.trim();
+    const phone     = document.getElementById('phone').value.trim();
+    const email     = document.getElementById('email').value.trim();
+    const password  = document.getElementById('password').value;
+    const bloodType = document.getElementById('bloodType').value;
+    const state     = document.getElementById('state').value.trim();
+    const address   = document.getElementById('address').value.trim();
+    const btn       = document.getElementById('registerBtn');
+
+    if (!firstName || !lastName || !phone || !email || !password) {
+        return showAlert('alert', 'Please fill in all required fields.');
+    }
+    if (!bloodType) return showAlert('alert', 'Please select your blood type.');
+    if (password.length < 6) return showAlert('alert', 'Password must be at least 6 characters.');
+
+    setLoading(btn, true);
+
+    // Create auth account
+    const { data, error } = await supabase.auth.signUp({ email, password, options: {data: {email_confirm:true}} });
+    if (error) {
+        showAlert('alert', error.message);
+        setLoading(btn, false, 'Create Donor Account');
+        return;
+    }
+
+    const userId = data.user?.id;
+
+    // Create profile
+    await supabase.from('profiles').insert({
+        id:        userId,
+        full_name: `${firstName} ${lastName}`,
+        phone,
+        role:      'donor',
+    });
+
+    // Create donor record
+    await supabase.from('donors').insert({
+        user_id:    userId,
+        blood_type: bloodType,
+        state,
+        address:    address || null,
+    });
+
+    // Skip email confirmation and redirect straight to donor dashboard
+    window.location.href = '../pages/login.html';
+});
+</script>
+
+<script>
+    function togglePass(inputId, link) {
+        const input=
+        document.getElementById(inputId);
+        if(input.type=== 'password') {
+            input.type='text';
+            link.textContent='Hide password';
+        }else {
+            input.type='password';
+            link.textContent='Show password';
+        }
+    }
+</script>
+</body>
+</html>

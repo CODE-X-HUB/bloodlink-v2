@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Health Centre Dashboard — BloodLink</title>
+    <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="../pages/dashboard-hc.html">🩸 BloodLink</a>
+    <div class="navbar-actions">
+        <span class="nav-role-pill hc">🏥 Health Centre</span>
+        <span class="navbar-user" id="navUser"></span>
+        <a id="logoutBtn" class="btn btn-ghost btn-sm" href="../pages/login.html">Logout</a>
+    </div>
+</nav>
+
+<div class="page-layout">
+    <div class="sidebar">
+        <div class="sidebar-label">MENU</div>
+        <a class="sidebar-item active" href="../pages/dashboard-hc.html">🏠 Dashboard</a>
+        <a class="sidebar-item" href="../pages/request.html">🩸 New Blood Request</a>
+        <a class="sidebar-item" href="../pages/profile-hc.html">⚙️ Settings</a>
+        <div class="sidebar-label">ACCOUNT</div>
+        <a class="sidebar-item" id="sideLogout" href="../pages/login.html">🚪 Logout</a>
+    </div>
+
+    <div class="main">
+        <div class="page-title" id="hcName">Health Centre Dashboard</div>
+        <p class="page-sub" id="hcMeta">Loading your facility details...</p>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-val" id="statOpen" style="color:var(--orange)">—</div>
+                <div class="stat-label">OPEN REQUESTS</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-val" id="statMatched" style="color:var(--green)">—</div>
+                <div class="stat-label">MATCHED</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-val" id="statTotal">—</div>
+                <div class="stat-label">TOTAL REQUESTS</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-val" id="statDonors" style="color:var(--blue)">—</div>
+                <div class="stat-label">DONORS ALERTED</div>
+            </div>
+        </div>
+
+        <div style="margin-bottom:20px">
+            <a href="../pages/request.html" class="btn btn-red">
+                🩸 New Blood Request
+            </a>
+        </div>
+
+        <div class="tabs">
+            <div class="tab active" data-tab="active">Active Requests</div>
+            <div class="tab" data-tab="history">History</div>
+        </div>
+
+        <div class="tab-panel active" id="tab-active">
+            <div id="activeList"></div>
+        </div>
+        <div class="tab-panel" id="tab-history">
+            <div id="historyList"></div>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+import { supabase, requireAuth, statusBadge, urgencyBadge, formatDate } from '../js/supabase.js';
+
+let currentUser  = null;
+let hcProfile    = null;
+
+async function init() {
+    currentUser = await requireAuth(['health_centre']);
+    if (!currentUser) return;
+
+    document.getElementById('navUser').textContent = currentUser.full_name;
+
+    // Load health centre record
+    const { data: hc } = await supabase
+        .from('health_centres')
+        .select('*')
+        .eq('user_id', currentUser.id)
+        .single();
+
+    if (!hc) return;
+    hcProfile = hc;
+
+    document.getElementById('hcName').textContent = hc.hospital_name;
+    document.getElementById('hcMeta').textContent =
+        `${hc.hospital_address ?? ''} ${hc.state ? '· ' + hc.state : ''} · Verified ✅`;
+
+    await loadRequests();
+}
+
+async function loadRequests() {
+    const { data: requests } = await supabase
+        .from('blood_requests')
+        .select('*, matches(id, status)')
+        .eq('health_centre_id', hcProfile.id)
+        .order('created_at', { ascending: false });
+
+    if (!requests) return;
+
+    const open    = requests.filter(r => r.status === 'open').length;
+    const matched = requests.filter(r => r.status === 'matched' || r.status === 'fulfilled').length;
+    const donors  = requests.reduce((sum, r) => sum + (r.matches?.length ?? 0), 0);
+
+    document.getElementById('statOpen').textContent    = open;
+    document.getElementById('statMatched').textContent = matched;
+    document.getElementById('statTotal').textContent   = requests.length;
+    document.getElementById('statDonors').textContent  = donors;
+
+    const active  = requests.filter(r => ['open','matched'].includes(r.status));
+    const history = requests.filter(r => ['fulfilled','expired','cancelled'].includes(r.status));
+
+    renderRequests('activeList',  active,  true);
+    renderRequests('historyList', history, false);
+}
+
+function renderRequests(containerId, requests, showActions) {
+    const container = document.getElementById(containerId);
+    if (!requests.length) {
+        container.innerHTML = `
+            <div class="empty-state">
+                <div class="icon">${showActions ? '🩸' : '📋'}</div>
+                <p>${showActions ? 'No active requests.' : 'No past requests yet.'}</p>
+                ${showActions ? `<a href="../pages/request.html" class="btn btn-red btn-sm">Create First Request</a>` : ''}
+            </div>`;
+        return;
+    }
+
+    container.innerHTML = requests.map(r => `
+        <div class="req-card">
+            <div class="req-top">
+                ${urgencyBadge(r.urgency)}
+                ${statusBadge(r.status)}
+                <span class="req-blood">${r.blood_type_needed}</span>
+            </div>
+            <div class="req-hosp">
+                ${r.patient_name ? `Patient: ${r.patient_name}` : 'Blood Request'}
+            </div>
+            <div class="req-meta">
+                ${r.units_needed} unit(s) ·
+                ${r.matches?.length ?? 0} donor(s) alerted ·
+                ${formatDate(r.created_at)}
+            </div>
+            ${showActions ? `
+            <div class="req-actions">
+                ${r.status === 'open' ? `
+                    <button class="btn btn-ghost btn-sm" onclick="retrigger('${r.id}')">
+                        🔁 Re-alert Donors
+                    </button>
+                    <button class="btn btn-ghost btn-sm" onclick="cancelReq('${r.id}')">
+                        Cancel
+                    </button>` : ''}
+                ${r.status === 'matched' ? `
+                <a href="../pages/track-donor.html?request_id=${r.id}"
+                class="btn btn-red btn-sm"
+                style="text-decoration:none">
+                Track Donor Live</a>
+                    <button class="btn btn-green btn-sm" onclick="fulfillReq('${r.id}')">
+                        ✅ Mark Fulfilled
+                    </button>` : ''}
+            </div>` : ''}
+        </div>`).join('');
+}
+
+// RE-TRIGGER MATCHING
+window.retrigger = async (requestId) => {
+    if (!confirm('Re-alert more donors for this request?')) return;
+    const { triggerMatching } = await import('../js/supabase.js');
+    const result = await triggerMatching(requestId);
+    alert(`✅ ${result.alerted ?? 0} additional donor(s) alerted.`);
+    loadRequests();
+};
+
+// CANCEL REQUEST
+window.cancelReq = async (id) => {
+    if (!confirm('Cancel this blood request?')) return;
+    await supabase.from('blood_requests').update({ status: 'cancelled' }).eq('id', id);
+    await supabase.from('matches').update({ status: 'expired' })
+        .eq('request_id', id).eq('status', 'pending');
+    loadRequests();
+};
+
+// MARK FULFILLED
+window.fulfillReq = async (id) => {
+    if (!confirm('Mark this request as fulfilled? This means a donor successfully donated.')) return;
+    await supabase.from('blood_requests').update({ status: 'fulfilled' }).eq('id', id);
+    loadRequests();
+};
+
+// TABS
+document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById(`tab-${tab.dataset.tab}`).classList.add('active');
+    });
+});
+
+// LOGOUT
+const logoutFn = async () => { await supabase.auth.signOut(); window.location.href = '../pages/login.html'; };
+document.getElementById('logoutBtn').addEventListener('click', logoutFn);
+document.getElementById('sideLogout').addEventListener('click', logoutFn);
+
+init();
+</script>
+</body>
+</html>

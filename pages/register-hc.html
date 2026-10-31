@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Register Health Centre - BloodLink</title>
+    <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+<div class="auth-page">
+    <div class="auth-card" style="max-width:480px">
+        <div class="auth-logo" style="font-size:36px">🏥</div>
+        <div class="auth-brand">Blood<span>Link</span></div>
+        <p class="auth-sub">Register your Health Centre</p>
+
+        <div id="alert" class="alert"></div>
+
+        <div id="step-code">
+            <div class="alert alert-info show" style="margin-bottom:20px">
+                🔐 Health centres require a unique access code issued by BloodLink admin before registering.
+            </div>
+            <div class="form-group">
+                <label class="form-label">Access Code *</label>
+                <input id="accessCode" type="text" class="form-input code-input"
+                    placeholder="BL-XXX-XXXX" maxlength="12"/>
+                <span class="form-hint">Enter the code assigned to your facility by BloodLink admin.</span>
+            </div>
+            <button id="validateBtn" class="btn btn-red btn-lg">
+                Validate Code
+            </button>
+            <p class="auth-footer">
+                Already registered? <a href="../pages/login.html">Sign in</a>
+            </p>
+        </div>
+
+        <div id="step-form" class="hidden">
+
+            <div id="codeBanner" class="alert alert-success show" style="margin-bottom:20px">
+                ✅ Code verified! Complete your registration below.
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Hospital / Health Centre Name</label>
+                <input id="hospitalName" type="text" class="form-input"
+                    readonly style="background:var(--bg);color:var(--txt2)"/>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">State</label>
+                    <input id="hcState" type="text" class="form-input"
+                        readonly style="background:var(--bg);color:var(--txt2)"/>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Address</label>
+                    <input id="hcAddress" type="text" class="form-input"
+                        readonly style="background:var(--bg);color:var(--txt2)"/>
+                </div>
+            </div>
+
+            <hr class="divider"/>
+
+            <div class="form-group">
+                <label class="form-label">Contact Person Full Name *</label>
+                <input id="fullName" type="text" class="form-input" placeholder="Dr. Jane Doe"/>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Official Phone Number *</label>
+                <input id="phone" type="tel" class="form-input" placeholder="+2348012345678"/>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Official Email Address *</label>
+                <input id="email" type="email" class="form-input" placeholder="info@hospital.ng"/>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Password</label>
+                <input id="password" type="password" class="form-input" placeholder="••••••••"/>
+                <a href="#" onclick="togglePass('password', this); return false;" style="font-size: 12px; color: var(--txt3); margin-top: 4px; display: inline-block;">Show Password</a>
+            </div>
+            </div>
+
+            <button id="registerBtn" class="btn btn-red btn-lg">
+                Complete Registration
+            </button>
+            <p class="auth-footer">
+                Wrong code? <a href="#" id="resetCode">Check code again or contact Admin</a>
+            </p>
+        </div>
+
+        <div id="step-success" class="hidden" style="text-align:center;padding:20px 0">
+            <div style="font-size:52px;margin-bottom:16px">🏥</div>
+            <h2 style="margin-bottom:8px;font-size:20px">Registration Complete!</h2>
+            <p style="color:var(--txt3);font-size:14px;margin-bottom:24px">
+                Your health centre account has been created. You can now log in and start submitting blood requests.
+            </p>
+            <a href="../pages/login.html" class="btn btn-red">Go to Login</a>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+import { supabase, validateHCCode, showAlert, setLoading } from '../js/supabase.js';
+
+let validatedCode = null;
+
+// Validate Code
+document.getElementById('validateBtn').addEventListener('click', async () => {
+    const code = document.getElementById('accessCode').value.trim().toUpperCase();
+    const btn  = document.getElementById('validateBtn');
+
+    if (!code) return showAlert('alert', 'Please enter your access code.');
+
+    setLoading(btn, true);
+
+    validatedCode = await validateHCCode(code);
+
+    if (!validatedCode) {
+        showAlert('alert', 'Invalid or already used access code. Contact BloodLink admin.');
+        setLoading(btn, false, 'Validate Code');
+        return;
+    }
+
+    // Pre-fill form with code data
+    document.getElementById('hospitalName').value = validatedCode.hospital_name;
+    document.getElementById('hcState').value      = validatedCode.state ?? '';
+    document.getElementById('hcAddress').value    = validatedCode.hospital_address ?? '';
+
+    // Show form
+    document.getElementById('step-code').classList.add('hidden');
+    document.getElementById('step-form').classList.remove('hidden');
+});
+
+// Allowing Enter key on code input
+document.getElementById('accessCode').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('validateBtn').click();
+});
+
+// Reset code step
+document.getElementById('resetCode').addEventListener('click', e => {
+    e.preventDefault();
+    validatedCode = null;
+    document.getElementById('accessCode').value = '';
+    document.getElementById('step-form').classList.add('hidden');
+    document.getElementById('step-code').classList.remove('hidden');
+    document.getElementById('alert').className = 'alert';
+});
+
+// Register 
+document.getElementById('registerBtn').addEventListener('click', async () => {
+    const fullName = document.getElementById('fullName').value.trim();
+    const phone    = document.getElementById('phone').value.trim();
+    const email    = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value;
+    const btn      = document.getElementById('registerBtn');
+
+    if (!fullName || !phone || !email || !password) {
+        return showAlert('alert', 'Please fill in all required fields.');
+    }
+    if (password.length < 6) {
+        return showAlert('alert', 'Password must be at least 6 characters.');
+    }
+    if (!validatedCode) {
+        return showAlert('alert', 'Access code validation lost. Please refresh and try again.');
+    }
+
+    setLoading(btn, true);
+
+    // Create Supabase auth account
+    const { data, error } = await supabase.auth.signUp({ email, password, options: {data: {email_confirm:true}} });
+    if (error) {
+        showAlert('alert', error.message);
+        setLoading(btn, false, 'Complete Registration');
+        return;
+    }
+
+    const userId = data.user?.id;
+
+    // Create profile
+    const { error: profileError } = await supabase.from('profiles').insert({
+        id:        userId,
+        full_name: fullName,
+        phone,
+        role:      'health_centre',
+    });
+
+    if (profileError) {
+        showAlert('alert', 'Failed to create profile. ' + profileError.message);
+        setLoading(btn, false, 'Complete Registration');
+        return;
+    }
+
+    // Create health_centre record
+    await supabase.from('health_centres').insert({
+        user_id:          userId,
+        code_id:          validatedCode.id,
+        hospital_name:    validatedCode.hospital_name,
+        hospital_address: validatedCode.hospital_address,
+        state:            validatedCode.state,
+        is_verified:      true,
+    });
+
+    // Mark code as used
+    await supabase.from('health_centre_codes').update({
+        is_used:     true,
+        assigned_to: userId,
+        used_at:     new Date().toISOString(),
+    }).eq('id', validatedCode.id);
+
+    // Skip email confirmation and redirect straight to HC dashboard
+    window.location.href = '../pages/login.html';
+});
+</script>
+
+<script>
+    function togglePass(inputId, link) {
+        const input=
+        document.getElementById(inputId);
+        if(input.type=== 'password') {
+            input.type='text';
+            link.textContent='Hide password';
+        }else {
+            input.type='password';
+            link.textContent='Show password';
+        }
+    }
+</script>
+</body>
+</html>
