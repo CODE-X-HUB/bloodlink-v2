@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Request Details — BloodLink</title>
+    <link rel="stylesheet" href="../css/style.css" />
+    <style>
+        .rd-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+        .rd-head h1 { font-size: 22px; font-weight: 700; margin: 0; }
+        .rd-head .badges { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+        .back-link { display: inline-block; font-size: 13px; color: var(--txt2); margin-bottom: 12px; }
+
+        .rd-summary { display: grid; grid-template-columns: 110px 1fr; gap: 20px; align-items: center; }
+        .rd-blood { width: 96px; height: 96px; border-radius: 50%; background: var(--red-bg); border: 3px solid var(--red-br);
+            display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 800;
+            color: var(--red-d); font-family: 'Space Grotesk', sans-serif; }
+        .rd-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 20px; }
+        .rd-facts .k { font-size: 11px; font-weight: 600; letter-spacing: .5px; color: var(--txt3); }
+        .rd-facts .v { font-size: 14px; color: var(--txt); margin-top: 2px; word-break: break-word; }
+        .progress { height: 10px; background: var(--bg2); border-radius: 99px; overflow: hidden; margin: 6px 0 2px; }
+        .progress > span { display: block; height: 100%; background: var(--green); border-radius: 99px; transition: width .3s; }
+
+        .stepper { display: flex; gap: 0; overflow-x: auto; padding: 4px 0 8px; }
+        .step { flex: 1; min-width: 92px; text-align: center; position: relative; }
+        .step::before { content: ''; position: absolute; top: 15px; left: -50%; width: 100%; height: 3px; background: var(--border2); z-index: 0; }
+        .step:first-child::before { display: none; }
+        .step.done::before, .step.current::before { background: var(--green); }
+        .dot { position: relative; z-index: 1; width: 32px; height: 32px; border-radius: 50%; margin: 0 auto 6px;
+            background: var(--white); border: 3px solid var(--border2); display: flex; align-items: center;
+            justify-content: center; font-size: 13px; font-weight: 700; color: var(--txt3); }
+        .step.done .dot { background: var(--green); border-color: var(--green); color: #fff; }
+        .step.current .dot { border-color: var(--blue); color: var(--blue); box-shadow: 0 0 0 4px var(--blue-bg); }
+        .step .lbl { font-size: 11px; line-height: 1.3; color: var(--txt3); padding: 0 4px; }
+        .step.done .lbl, .step.current .lbl { color: var(--txt); font-weight: 600; }
+
+        .chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 16px; }
+        .chip { background: var(--white); border: 1px solid var(--border); border-radius: 10px; padding: 12px; text-align: center; }
+        .chip .n { font-size: 22px; font-weight: 700; font-family: 'Space Grotesk', sans-serif; }
+        .chip .t { font-size: 11px; color: var(--txt3); letter-spacing: .4px; margin-top: 2px; }
+
+        .req-actions-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+        .banner { padding: 12px 16px; border-radius: 8px; font-size: 13px; margin-bottom: 16px; font-weight: 500; }
+        .banner.cancelled { background: var(--red-bg); border: 1px solid var(--red-br); color: var(--red-d); }
+        .banner.fulfilled { background: var(--green-bg); border: 1px solid var(--green-br); color: var(--green); }
+
+        .dn-card { background: var(--white); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; box-shadow: var(--shadow-sm); }
+        .dn-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .dn-name { font-weight: 600; font-size: 15px; }
+        .dn-meta { font-size: 12px; color: var(--txt3); margin-top: 4px; }
+        .dn-appt { font-size: 13px; color: var(--txt2); margin-top: 8px; background: var(--bg); border-radius: 6px; padding: 8px 10px; }
+        .dn-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+        .modal-back { position: fixed; inset: 0; background: rgba(15,23,42,.55); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 300; }
+        .modal-back.show { display: flex; }
+        .modal-box { background: var(--white); border-radius: 14px; padding: 22px; width: 100%; max-width: 420px; box-shadow: var(--shadow-md); }
+        .modal-box h3 { margin-bottom: 14px; font-size: 17px; }
+        .modal-err { color: var(--red-d); font-size: 13px; min-height: 18px; margin-top: 8px; }
+        .modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+        .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: #0f172a; color: #fff;
+            padding: 11px 18px; border-radius: 10px; font-size: 13px; z-index: 400; display: none; max-width: 90vw; }
+        .toast.show { display: block; }
+        .toast.error { background: var(--red-d); }
+
+        @media (max-width: 640px) { .rd-summary { grid-template-columns: 1fr; justify-items: center; text-align: center; } }
+    </style>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="dashboard-hc.html">🩸 BloodLink</a>
+    <div class="navbar-actions">
+        <span class="nav-role-pill hc">🏥 Health Centre</span>
+        <a href="dashboard-hc.html" class="btn btn-ghost btn-sm">← Dashboard</a>
+    </div>
+</nav>
+
+<div class="page-layout">
+    <div class="sidebar">
+        <div class="sidebar-label">MENU</div>
+        <a class="sidebar-item" href="dashboard-hc.html">🏠 Dashboard</a>
+        <a class="sidebar-item" href="request.html">🩸 New Blood Request</a>
+        <a class="sidebar-item" href="profile.html">⚙️ Settings</a>
+    </div>
+
+    <div class="main" style="max-width:980px">
+        <a href="dashboard-hc.html" class="back-link">← Back to dashboard</a>
+
+        <div id="loadError" class="alert alert-error"></div>
+        <div id="loading" class="empty-state"><span class="spinner spinner-dark"></span></div>
+
+        <div id="content" class="hidden">
+            <div class="rd-head">
+                <div>
+                    <h1 id="reqRef">Request</h1>
+                    <div class="badges" id="reqBadges"></div>
+                </div>
+                <div style="text-align:right">
+                    <button class="btn btn-ghost btn-sm" id="refreshBtn">🔄 Refresh</button>
+                    <div class="text-xs text-muted" id="updatedAt" style="margin-top:4px"></div>
+                </div>
+            </div>
+
+            <div id="statusBanner"></div>
+
+            <div class="card">
+                <div class="rd-summary">
+                    <div class="rd-blood" id="rdBlood">—</div>
+                    <div>
+                        <div class="text-sm" id="unitsText"></div>
+                        <div class="progress"><span id="unitsBar" style="width:0%"></span></div>
+                        <div class="rd-facts" style="margin-top:14px" id="rdFacts"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Fulfilment progress</div>
+                <div class="stepper" id="stepper"></div>
+            </div>
+
+            <div class="chips" id="chips"></div>
+
+            <div class="req-actions-bar" id="reqActions"></div>
+
+            <div class="card-title" style="margin:6px 0 12px">Donor responses</div>
+            <div id="donorList"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Shared modal -->
+<div class="modal-back" id="modal">
+    <div class="modal-box">
+        <h3 id="modalTitle"></h3>
+        <div id="modalBody"></div>
+        <div class="modal-err" id="modalErr"></div>
+        <div class="modal-foot">
+            <button class="btn btn-ghost btn-sm" id="modalCancel">Close</button>
+            <button class="btn btn-red btn-sm" id="modalConfirm">Save</button>
+        </div>
+    </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { supabase, requireAuth, triggerMatching, urgencyBadge, statusBadge, formatDate } from '../js/supabase.js';
+
+const requestId = new URLSearchParams(window.location.search).get('id');
+let request = null;
+let rows    = [];
+let busy    = false;
+
+const $   = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (d) => d
+    ? new Date(d).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+const toLocalInput = (d) =>
+    new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+const isOpen = () => !!request && ['open', 'matched'].includes(request.status);
+
+// ── Calls a database function and throws a readable error on failure ──
+async function rpc(name, args) {
+    const { data, error } = await supabase.rpc(name, args);
+    if (error) throw new Error(error.message);
+    return data;
+}
+
+function toast(msg, isError = false) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.className = 'toast show' + (isError ? ' error' : '');
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => { t.className = 'toast'; }, 3500);
+}
+
+function fail(msg) {
+    $('loading').classList.add('hidden');
+    $('content').classList.add('hidden');
+    $('loadError').textContent = msg;
+    $('loadError').className = 'alert alert-error show';
+}
+
+// ── LOAD ──────────────────────────────────────────────────
+async function init() {
+    const user = await requireAuth(['health_centre']);
+    if (!user) return;
+    if (!requestId) return fail('No request was selected. Go back to the dashboard and choose one.');
+
+    await load();
+
+    setInterval(() => {
+        if (!document.hidden && !$('modal').classList.contains('show') && !busy) load(true);
+    }, 15000);
+}
+
+async function load(silent = false) {
+    const { data: req, error } = await supabase
+        .from('blood_requests').select('*').eq('id', requestId).single();
+    if (error || !req) {
+        if (!silent) fail('This request could not be found, or it belongs to another health centre.');
+        return;
+    }
+
+    const { data: donors, error: dErr } = await supabase
+        .rpc('hc_request_donors', { p_request_id: requestId });
+    if (dErr) { if (!silent) fail(dErr.message); return; }
+
+    request = req;
+    rows    = donors ?? [];
+    render();
+}
+
+// ── RENDER ────────────────────────────────────────────────
+function render() {
+    $('loading').classList.add('hidden');
+    $('loadError').className = 'alert alert-error';
+    $('content').classList.remove('hidden');
+
+    const r = request;
+    $('reqRef').textContent = 'REQ-' + r.id.slice(0, 8).toUpperCase();
+    $('reqBadges').innerHTML = urgencyBadge(r.urgency) + ' ' +
+        (r.status === 'matched' && r.units_fulfilled > 0
+            ? '<span class="badge badge-blue">PARTIALLY FILLED</span>' : statusBadge(r.status));
+    $('updatedAt').textContent = 'Updated ' + new Date().toLocaleTimeString('en-NG',
+        { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+    // Banner for closed requests
+    const banner = $('statusBanner');
+    if (r.status === 'cancelled') {
+        banner.innerHTML = `<div class="banner cancelled">This request was cancelled${r.cancel_reason ? ': ' + esc(r.cancel_reason) : '.'}</div>`;
+    } else if (r.status === 'fulfilled') {
+        banner.innerHTML = `<div class="banner fulfilled">✅ This request is fulfilled — ${r.units_fulfilled} of ${r.units_needed} unit(s) collected.</div>`;
+    } else {
+        banner.innerHTML = '';
+    }
+
+    // Summary
+    $('rdBlood').textContent = r.blood_type_needed;
+    const pct = Math.min(100, Math.round((r.units_fulfilled / r.units_needed) * 100));
+    $('unitsText').innerHTML = `<b>${r.units_fulfilled}</b> of <b>${r.units_needed}</b> unit(s) collected`;
+    $('unitsBar').style.width = pct + '%';
+    $('rdFacts').innerHTML = [
+        ['PATIENT',      r.patient_name || '—'],
+        ['CREATED',      fmt(r.created_at)],
+        ['SEARCH RADIUS', r.search_radius_km + ' km'],
+        ['NOTES',        r.notes || '—'],
+    ].map(([k, v]) => `<div><div class="k">${k}</div><div class="v">${esc(v)}</div></div>`).join('');
+
+    renderStepper();
+    renderChips();
+    renderRequestActions();
+    renderDonors();
+}
+
+function renderStepper() {
+    const has = (...s) => rows.some(x => s.includes(x.appointment_status));
+    const steps = [
+        ['Request created',      true],
+        ['Donors matched',       rows.length > 0],
+        ['Donors alerted',       rows.some(x => x.alerted_at)],
+        ['Donor accepted',       rows.some(x => x.match_status === 'accepted')],
+        ['Appointment scheduled', has('scheduled', 'rescheduled', 'arrived', 'completed', 'deferred')],
+        ['Donor arrived',        has('arrived', 'completed', 'deferred')],
+        ['Donation completed',   has('completed')],
+        ['Request fulfilled',    request.status === 'fulfilled'],
+    ];
+    const currentIdx = steps.findIndex(([, done]) => !done);
+    $('stepper').innerHTML = steps.map(([label, done], i) => {
+        const cls = done ? 'done' : (i === currentIdx && isOpen() ? 'current' : '');
+        return `<div class="step ${cls}"><div class="dot">${done ? '✓' : i + 1}</div><div class="lbl">${label}</div></div>`;
+    }).join('');
+}
+
+function renderChips() {
+    const n = (s) => rows.filter(x => x.match_status === s).length;
+    const items = [
+        [rows.length,      'ALERTED',            'var(--txt2)'],
+        [n('accepted'),    'ACCEPTED',           'var(--green)'],
+        [n('declined'),    'DECLINED',           'var(--red)'],
+        [n('pending'),     'AWAITING REPLY',     'var(--orange)'],
+        [n('expired'),     'EXPIRED / NOT NEEDED', 'var(--txt3)'],
+    ];
+    $('chips').innerHTML = items.map(([num, t, c]) =>
+        `<div class="chip"><div class="n" style="color:${c}">${num}</div><div class="t">${t}</div></div>`).join('');
+}
+
+function renderRequestActions() {
+    const el = $('reqActions');
+    if (!isOpen()) { el.innerHTML = ''; return; }
+
+    const hasAccepted = rows.some(x => x.match_status === 'accepted');
+    el.innerHTML = `
+        <button class="btn btn-ghost btn-sm" data-act="realert">🔁 Re-alert Donors</button>
+        ${hasAccepted ? `<a class="btn btn-ghost btn-sm" href="track-donor.html?request_id=${request.id}">📍 Track Donor Live</a>` : ''}
+        ${request.units_fulfilled > 0
+            ? '<button class="btn btn-green btn-sm" data-act="closereq">✅ Close request as fulfilled</button>'
+            : '<button class="btn btn-outline btn-sm" data-act="cancelreq">Cancel request</button>'}`;
+}
+
+function donorStage(x) {
+    switch (x.appointment_status) {
+        case 'completed':   return ['Donation completed — ' + x.units_donated + ' unit(s)', 'badge-green'];
+        case 'deferred':    return ['Deferred after screening', 'badge-orange'];
+        case 'arrived':     return ['Arrived — screening', 'badge-blue'];
+        case 'scheduled':
+        case 'rescheduled': return ['Appointment scheduled', 'badge-blue'];
+        case 'no_show':     return ['No-show', 'badge-red'];
+        case 'cancelled':   return ['Visit cancelled', 'badge-grey'];
+    }
+    if (x.match_status === 'accepted') return ['Accepted — appointment needed', 'badge-green'];
+    if (x.match_status === 'pending')  return ['Awaiting response', 'badge-orange'];
+    if (x.match_status === 'declined') return ['Declined', 'badge-red'];
+    return ['Expired / not needed', 'badge-grey'];
+}
+
+function donorButtons(x) {
+    if (!isOpen() || x.match_status !== 'accepted') return '';
+    const m = x.match_id, a = x.appointment_id;
+    const btn = (act, label, cls = 'btn-ghost') =>
+        `<button class="btn ${cls} btn-sm" data-act="${act}" data-match="${m}" data-appt="${a ?? ''}">${label}</button>`;
+
+    switch (x.appointment_status) {
+        case 'scheduled':
+        case 'rescheduled':
+            return btn('arrived', '✅ Mark arrived', 'btn-green') + btn('schedule', 'Reschedule') +
+                   btn('noshow', 'No-show') + btn('cancelvisit', 'Cancel visit');
+        case 'arrived':
+            return btn('donate', '🩸 Record donation', 'btn-red') + btn('defer', 'Not suitable (defer)');
+        case 'completed':
+        case 'deferred':
+            return '';
+        default: // no appointment yet, or no-show / cancelled
+            return btn('schedule', '📅 Schedule appointment', 'btn-red');
+    }
+}
+
+function renderDonors() {
+    if (!rows.length) {
+        $('donorList').innerHTML = `
+            <div class="empty-state"><div class="icon">📲</div>
+            <p>No donors have been alerted yet.</p>
+            ${isOpen() ? '<button class="btn btn-red btn-sm" data-act="realert">Alert nearby donors</button>' : ''}</div>`;
+        return;
+    }
+
+    $('donorList').innerHTML = rows.map((x) => {
+        const [label, cls] = donorStage(x);
+        const dim = ['declined', 'expired'].includes(x.match_status) ? 'style="opacity:.65"' : '';
+        return `
+        <div class="dn-card" ${dim}>
+            <div class="dn-top">
+                <div class="dn-name">${esc(x.donor_ref)}${x.donor_name ? ' · ' + esc(x.donor_name) : ''}</div>
+                <span class="badge ${cls}">${esc(label)}</span>
+            </div>
+            <div class="dn-meta">
+                Blood group <b>${esc(x.blood_type)}</b> · ${esc(x.donor_state || 'Location not given')}
+                ${x.distance_km != null ? ' · ' + Number(x.distance_km).toFixed(1) + ' km away' : ''}
+                · alerted ${fmt(x.alerted_at)}${x.responded_at ? ' · replied ' + fmt(x.responded_at) : ''}
+            </div>
+            ${x.appointment_status ? `<div class="dn-appt">📅 ${fmt(x.scheduled_at)}${x.appointment_notes ? ' — ' + esc(x.appointment_notes) : ''}</div>` : ''}
+            <div class="dn-actions">${donorButtons(x)}</div>
+        </div>`;
+    }).join('');
+}
+
+// ── MODAL ─────────────────────────────────────────────────
+function closeModal() { $('modal').classList.remove('show'); }
+$('modalCancel').addEventListener('click', closeModal);
+$('modal').addEventListener('click', (e) => { if (e.target === $('modal')) closeModal(); });
+
+function openModal({ title, body, confirmText, onConfirm }) {
+    $('modalTitle').textContent = title;
+    $('modalBody').innerHTML    = body;
+    $('modalErr').textContent   = '';
+    const btn = $('modalConfirm');
+    btn.textContent = confirmText;
+    btn.disabled    = false;
+    btn.onclick = async () => {
+        btn.disabled = true;
+        $('modalErr').textContent = '';
+        try {
+            await onConfirm();
+            closeModal();
+            await load(true);
+        } catch (err) {
+            $('modalErr').textContent = err.message;
+            btn.disabled = false;
+        }
+    };
+    $('modal').classList.add('show');
+}
+
+const field = (label, inner) =>
+    `<div class="form-group"><label class="form-label">${label}</label>${inner}</div>`;
+
+// ── ACTIONS ───────────────────────────────────────────────
+async function run(fn, okMsg) {
+    if (busy) return;
+    busy = true;
+    try {
+        await fn();
+        if (okMsg) toast(okMsg);
+        await load(true);
+    } catch (err) {
+        toast(err.message, true);
+    } finally {
+        busy = false;
+    }
+}
+
+const actions = {
+    schedule(matchId) {
+        const row = rows.find(r => r.match_id === matchId);
+        const editing = row && ['scheduled', 'rescheduled'].includes(row.appointment_status);
+        const start = editing ? new Date(row.scheduled_at) : new Date(Date.now() + 3600000);
+        openModal({
+            title: editing ? 'Reschedule appointment' : 'Schedule appointment',
+            confirmText: 'Save appointment',
+            body: field('Date and time',
+                    `<input type="datetime-local" id="mDate" class="form-input" value="${toLocalInput(start)}" min="${toLocalInput(new Date())}">`) +
+                  field('Notes for the donor (optional)',
+                    '<textarea id="mNotes" class="form-textarea" placeholder="e.g. Bring a valid ID, report to the lab"></textarea>'),
+            onConfirm: async () => {
+                const v = $('mDate').value;
+                if (!v) throw new Error('Choose a date and time.');
+                await rpc('hc_schedule_appointment', {
+                    p_match_id: matchId,
+                    p_scheduled_at: new Date(v).toISOString(),
+                    p_notes: $('mNotes').value.trim() || null,
+                });
+                toast('Appointment saved');
+            },
+        });
+    },
+
+    arrived: (m, appt) => run(
+        () => rpc('hc_update_appointment', { p_appointment_id: appt, p_status: 'arrived' }),
+        'Donor marked as arrived'),
+
+    noshow: (m, appt) => {
+        if (!confirm('Mark this donor as a no-show?')) return;
+        run(() => rpc('hc_update_appointment', { p_appointment_id: appt, p_status: 'no_show' }),
+            'Marked as no-show');
+    },
+
+    cancelvisit: (m, appt) => {
+        if (!confirm('Cancel this appointment?')) return;
+        run(() => rpc('hc_update_appointment', { p_appointment_id: appt, p_status: 'cancelled' }),
+            'Appointment cancelled');
+    },
+
+    defer(m, appt) {
+        openModal({
+            title: 'Donor not suitable',
+            confirmText: 'Record deferral',
+            body: field('Reason (recorded on the visit)',
+                '<textarea id="mReason" class="form-textarea" placeholder="Outcome of screening"></textarea>'),
+            onConfirm: async () => {
+                const reason = $('mReason').value.trim();
+                if (!reason) throw new Error('Please record a reason.');
+                await rpc('hc_update_appointment', { p_appointment_id: appt, p_status: 'deferred', p_notes: reason });
+                toast('Deferral recorded');
+            },
+        });
+    },
+
+    donate(m, appt) {
+        const remaining = Math.max(0, request.units_needed - request.units_fulfilled);
+        openModal({
+            title: 'Record donation',
+            confirmText: 'Record donation',
+            body: field(`Units collected (still needed: ${remaining})`,
+                    '<input type="number" id="mUnits" class="form-input" min="1" max="10" value="1">') +
+                  field('Notes (optional)',
+                    '<textarea id="mNotes" class="form-textarea" placeholder="Anything worth recording"></textarea>'),
+            onConfirm: async () => {
+                const units = parseInt($('mUnits').value, 10);
+                if (!(units >= 1 && units <= 10)) throw new Error('Units must be between 1 and 10.');
+                const res = await rpc('hc_record_donation', {
+                    p_appointment_id: appt, p_units: units, p_notes: $('mNotes').value.trim() || null,
+                });
+                toast(res.request_status === 'fulfilled'
+                    ? 'Donation recorded — request fulfilled 🎉'
+                    : `Donation recorded (${res.units_fulfilled} of ${res.units_needed} units)`);
+            },
+        });
+    },
+
+    realert() {
+        if (!confirm('Search again and alert more nearby donors for this request?')) return;
+        run(async () => {
+            const result = await triggerMatching(requestId);
+            if (result.error) throw new Error(result.error);
+            toast(`${result.alerted ?? 0} additional donor(s) alerted`);
+        });
+    },
+
+    closereq() {
+        if (!confirm(`Close this request as fulfilled with ${request.units_fulfilled} of ${request.units_needed} unit(s)?`)) return;
+        run(() => rpc('hc_close_fulfilled', { p_request_id: requestId }), 'Request closed as fulfilled');
+    },
+
+    cancelreq() {
+        openModal({
+            title: 'Cancel this request',
+            confirmText: 'Cancel request',
+            body: field('Reason for cancelling',
+                '<textarea id="mReason" class="form-textarea" placeholder="e.g. Patient transferred, blood no longer needed"></textarea>'),
+            onConfirm: async () => {
+                const reason = $('mReason').value.trim();
+                if (!reason) throw new Error('Please give a reason.');
+                await rpc('hc_cancel_request', { p_request_id: requestId, p_reason: reason });
+                toast('Request cancelled');
+            },
+        });
+    },
+};
+
+document.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-act]');
+    if (!el) return;
+    actions[el.dataset.act]?.(el.dataset.match, el.dataset.appt);
+});
+
+$('refreshBtn').addEventListener('click', () => load());
+
+init();
+</script>
+</body>
+</html>

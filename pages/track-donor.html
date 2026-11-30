@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Track Donor - BloodLink</title>
+    <title>Track Donor — BloodLink</title>
     <link rel="stylesheet" href="../css/style.css" />
     <style>
         /* ── PAGE LAYOUT ── */
@@ -332,7 +332,7 @@ import {
     moveMarker, drawRoute, fitMapToBounds
 } from '../js/map.js';
 
-// STATE
+// ── STATE ──────────────────────────────────────────────────
 let map           = null;
 let L             = null;
 let donorMarker   = null;
@@ -350,7 +350,7 @@ function getRequestId() {
     return params.get('request_id');
 }
 
-// INIT
+// ── INIT ───────────────────────────────────────────────────
 async function init() {
     const currentUser = await requireAuth(['health_centre']);
     if (!currentUser) return;
@@ -366,7 +366,7 @@ async function init() {
         .from('blood_requests')
         .select(`
             *,
-            health_centres ( hospital_name, hospital_address, latitude, longitude, user_id )
+            health_centres ( hospital_name, hospital_address, user_id )
         `)
         .eq('id', requestId)
         .single();
@@ -399,22 +399,14 @@ async function init() {
         `Tracking to ${hc?.hospital_name ?? 'Your Facility'}`;
 
     // Load the accepted match for this request
-    const { data: match } = await supabase
-        .from('matches')
-        .select(`
-            id, donor_id,
-            donors ( blood_type, user_id,
-                profiles ( full_name )
-            )
-        `)
-        .eq('request_id', requestId)
-        .eq('status', 'accepted')
-        .single();
+    const { data: donorRows } = await supabase
+        .rpc('hc_request_donors', { p_request_id: requestId });
+    const match = (donorRows ?? []).find(d => d.match_status === 'accepted');
 
     if (match) {
-        matchId = match.id;
-        const donorName  = match.donors?.profiles?.full_name ?? 'Donor';
-        const bloodType  = match.donors?.blood_type ?? '';
+        matchId = match.match_id;
+        const donorName  = match.donor_name ?? 'Donor';
+        const bloodType  = match.blood_type ?? '';
         document.getElementById('donorName').textContent  = donorName;
         document.getElementById('donorBlood').textContent = `Blood Type: ${bloodType}`;
         document.getElementById('trackSubtitle').textContent =
@@ -436,7 +428,7 @@ async function init() {
     subscribeToTracking();
 }
 
-// LOAD EXISTING LOCATION (donor already broadcasting)
+// ── LOAD EXISTING LOCATION (donor already broadcasting) ───
 async function loadExistingLocation() {
     const { data: location } = await supabase
         .from('live_locations')
@@ -450,7 +442,7 @@ async function loadExistingLocation() {
     }
 }
 
-// SUBSCRIBE TO REALTIME CHANGES
+// ── SUBSCRIBE TO REALTIME CHANGES ─────────────────────────
 function subscribeToTracking() {
     // Unsubscribe from any existing channel first
     if (realtimeChannel) {
@@ -493,7 +485,7 @@ function subscribeToTracking() {
         });
 }
 
-// ON LOCATION UPDATE
+// ── ON LOCATION UPDATE ─────────────────────────────────────
 function onLocationUpdate(location) {
     const { latitude, longitude, accuracy, speed } = location;
     const lat = parseFloat(latitude);
@@ -544,7 +536,7 @@ function onLocationUpdate(location) {
     }
 }
 
-// ON TRACKING ENDED
+// ── ON TRACKING ENDED ──────────────────────────────────────
 function onTrackingEnded(arrived = false) {
     // Unsubscribe from Realtime
     if (realtimeChannel) {
@@ -566,7 +558,7 @@ function onTrackingEnded(arrived = false) {
             : '⏹ Donor stopped sharing location';
 }
 
-// CENTER MAP ON BOTH MARKERS
+// ── CENTER MAP ON BOTH MARKERS ─────────────────────────────
 window.centerMap = () => {
     if (donorMarker && map) {
         const donorLatLng = donorMarker.getLatLng();
@@ -576,7 +568,7 @@ window.centerMap = () => {
     }
 };
 
-// SHOW ERROR OVERLAY
+// ── SHOW ERROR OVERLAY ─────────────────────────────────────
 function showError(title, msg) {
     document.getElementById('errorTitle').textContent = title;
     document.getElementById('errorMsg').textContent   = msg;
@@ -584,7 +576,7 @@ function showError(title, msg) {
     document.getElementById('waitingOverlay').classList.add('hidden');
 }
 
-// CLEANUP ON PAGE LEAVE
+// ── CLEANUP ON PAGE LEAVE ──────────────────────────────────
 window.addEventListener('beforeunload', () => {
     if (realtimeChannel) supabase.removeChannel(realtimeChannel);
 });

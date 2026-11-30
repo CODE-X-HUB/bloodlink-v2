@@ -477,36 +477,23 @@ async function loadHistory() {
 }
 
 // RESPOND TO MATCH
-// Extended from original: tracking starts after accept
 window.respond = async (matchId, response, hospitalName, hcLat, hcLng, requestId) => {
-
-    // Update match status (existing logic — unchanged)
-    await supabase.from('matches').update({
-        status:       response,
-        responded_at: new Date().toISOString(),
-    }).eq('id', matchId);
+    const { error } = await supabase.rpc('respond_to_match', {
+        p_match_id: matchId,
+        p_response: response,
+    });
+    if (error) {
+        alert(error.message);
+        await loadAlerts();
+        return;
+    }
 
     if (response === 'accepted') {
-        // Update request status (existing logic — unchanged)
-        await supabase.from('blood_requests')
-            .update({ status: 'matched' }).eq('id', requestId);
-
-        // Mark donor unavailable (existing logic — unchanged)
-        await supabase.from('donors')
-            .update({ is_available: false }).eq('id', donorProfile.id);
-
         document.getElementById('availToggle').checked = false;
         setAvailLabel(false);
 
-        // NEW: Start live tracking
         if (hcLat && hcLng) {
-            await startTracking(
-                matchId,
-                requestId,
-                parseFloat(hcLat),
-                parseFloat(hcLng),
-                hospitalName
-            );
+            await startTracking(matchId, requestId, parseFloat(hcLat), parseFloat(hcLng), hospitalName);
         } else {
             alert(`✅ You accepted! Please head to ${hospitalName}. Thank you!`);
         }
@@ -640,16 +627,6 @@ async function handleArrival() {
     // Stop tracking in DB
     await stopLiveTracking(trackingState.matchId);
 
-    // Mark request fulfilled
-    await supabase.from('blood_requests')
-        .update({ status: 'fulfilled' })
-        .eq('id', trackingState.requestId);
-
-    // Increment donor's donation count
-    await supabase.from('donors')
-        .update({ total_donations: donorProfile.total_donations + 1 })
-        .eq('id', donorProfile.id);
-
     // Hide tracking card
     document.getElementById('trackingCard').classList.remove('active');
 
@@ -662,7 +639,7 @@ async function handleArrival() {
         routeLine: null, L: null,
     };
 
-    alert('🎉 Thank you! Your arrival has been confirmed. You have saved a life!');
+    alert('✅ Your arrival has been recorded. The health centre will screen you and record your donation. Thank you!');
     await loadHistory();
 }
 

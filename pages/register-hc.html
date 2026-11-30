@@ -177,36 +177,18 @@ document.getElementById('registerBtn').addEventListener('click', async () => {
 
     const userId = data.user?.id;
 
-    // Create profile
-    const { error: profileError } = await supabase.from('profiles').insert({
-        id:        userId,
-        full_name: fullName,
-        phone,
-        role:      'health_centre',
+        // Server checks the code, creates profile + centre, locks the code
+    const { error: rpcError } = await supabase.rpc('register_health_centre', {
+        p_code:      validatedCode.code,
+        p_full_name: fullName,
+        p_phone:     phone,
     });
 
-    if (profileError) {
-        showAlert('alert', 'Failed to create profile. ' + profileError.message);
+    if (rpcError) {
+        showAlert('alert', rpcError.message);
         setLoading(btn, false, 'Complete Registration');
         return;
     }
-
-    // Create health_centre record
-    await supabase.from('health_centres').insert({
-        user_id:          userId,
-        code_id:          validatedCode.id,
-        hospital_name:    validatedCode.hospital_name,
-        hospital_address: validatedCode.hospital_address,
-        state:            validatedCode.state,
-        is_verified:      true,
-    });
-
-    // Mark code as used
-    await supabase.from('health_centre_codes').update({
-        is_used:     true,
-        assigned_to: userId,
-        used_at:     new Date().toISOString(),
-    }).eq('id', validatedCode.id);
 
     // Skip email confirmation and redirect straight to HC dashboard
     window.location.href = '../pages/login.html';
