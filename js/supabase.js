@@ -52,13 +52,11 @@ export function redirectByRole(role) {
 // ── VALIDATE HEALTH CENTRE CODE ────────────────────────────
 export async function validateHCCode(code) {
     const { data, error } = await supabase
-        .from('health_centre_codes')
-        .select('*')
-        .eq('code', code.trim().toUpperCase())
-        .eq('is_used', false)
-        .single();
-    if (error || !data) return null;
-    return data;
+        .rpc('validate_hc_code', {
+            p_code: code.trim().toUpperCase(),
+        });
+    if (error || !data?.length) return null;
+    return data[0];
 }
 
 // ── TRIGGER SMS ALERT EDGE FUNCTION ───────────────────────
