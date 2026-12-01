@@ -102,7 +102,7 @@ async function sendEmail(params: {
 
 // ── MAIN HANDLER ───────────────────────────────────────────
 
-serve(async (req) => {
+serve(async (req: Request): Promise<Response> => {
 
     // Handle browser CORS preflight requests
     if (req.method === "OPTIONS") {
